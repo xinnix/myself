@@ -18,7 +18,7 @@ export const COPILOT_TASK_RULE_ACTION_META: Record<CopilotTaskRuleAction, string
   CLOSE: '关闭任务',
 };
 
-/** 派给谁（登记表 assignTo）。wesale 派单唯一语义 = 客户归属销售（Contact.ownerEmployeeId），
+/** 派给谁（登记表 assignTo）。myself 派单唯一语义 = 客户归属销售（Contact.ownerEmployeeId），
  * 单值起步；后续多派单语义在此扩值。 */
 export const COPILOT_TASK_RULE_ASSIGN_TOS = ['CONTACT_OWNER'] as const;
 export type CopilotTaskRuleAssignTo = (typeof COPILOT_TASK_RULE_ASSIGN_TOS)[number];

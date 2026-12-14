@@ -28,7 +28,7 @@ import {
   CONTENT_TASK_CHANNELS,
   CONTENT_TASK_CONTENT_TYPES,
   CONTENT_TASK_STATUSES,
-} from '@wesale/shared';
+} from '@myself/shared';
 import { StandardListPage } from '../../../shared/components/StandardListPage';
 import { getTrpcClient } from '../../../shared/trpc/trpcClient';
 import { ContentTaskForm } from '../components/ContentTaskForm';

@@ -18,7 +18,7 @@ import { useInvalidate } from '@refinedev/core';
 import { StandardListPage } from '../../../shared/components/StandardListPage';
 import { PermissionGuard } from '../../../shared/components/PermissionGuard';
 import { getTrpcClient } from '../../../shared/trpc/trpcClient';
-import { COPILOT_TASK_TYPE_META } from '@wesale/shared';
+import { COPILOT_TASK_TYPE_META } from '@myself/shared';
 
 /**
  * 跟进任务规则登记表（反哺 item 25，2026-12）。

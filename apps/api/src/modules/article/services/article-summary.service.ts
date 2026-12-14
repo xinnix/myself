@@ -1,6 +1,6 @@
 import { Injectable, Logger, NotFoundException, ServiceUnavailableException } from '@nestjs/common';
-import { Prisma } from '@wesale/database';
-import { ArticleAiSummarySchema, type ArticleAiSummary } from '@wesale/shared';
+import { Prisma } from '@myself/database';
+import { ArticleAiSummarySchema, type ArticleAiSummary } from '@myself/shared';
 import type { z } from 'zod';
 import { AgentResolverService } from '../../../shared/services/agent-resolver.service';
 import { LlmClientService } from '../../../shared/services/llm-client.service';

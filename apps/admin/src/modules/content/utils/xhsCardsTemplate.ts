@@ -1,5 +1,5 @@
-import type { XhsCardPage, XhsVisualThemeId } from '@wesale/shared';
-import { DEFAULT_VISUAL_THEME } from '@wesale/shared';
+import type { XhsCardPage, XhsVisualThemeId } from '@myself/shared';
+import { DEFAULT_VISUAL_THEME } from '@myself/shared';
 import { DARK_CONTRAST_CSS, WARM_MAGAZINE_CSS } from './xhsCardsThemes';
 import type { LooseValue } from '../../../types/api';
 

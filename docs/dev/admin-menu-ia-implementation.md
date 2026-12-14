@@ -157,8 +157,8 @@ permissions: {
 
 | 项目                                | 结果                                        |
 | ----------------------------------- | ------------------------------------------- |
-| `pnpm --filter @wesale/shared test` | **94 passed**（+8 admin-nav + 8 migration） |
-| `pnpm --filter @wesale/api test`    | **912 passed**（+18 settings-permission）   |
+| `pnpm --filter @myself/shared test` | **94 passed**（+8 admin-nav + 8 migration） |
+| `pnpm --filter @myself/api test`    | **912 passed**（+18 settings-permission）   |
 | `pnpm --filter admin test`          | **11 passed**（+5 admin-routes）            |
 | tsc（shared / api / admin）         | 零错                                        |
 | `pnpm --filter admin build`         | 通过                                        |
@@ -225,17 +225,17 @@ settings.saveGroup(wepay, {WX_PAY_MCH_ID:"hacked"}) → 403 「缺少权限 sett
 
 ```bash
 # 1. 备份（务必先做）
-docker exec postgres psql -U xinnix -d wesale -c "\copy (select * from permissions) TO '/tmp/permissions_before.csv' CSV HEADER"
-docker exec postgres psql -U xinnix -d wesale -c "\copy (select * from role_permissions) TO '/tmp/rp_before.csv' CSV HEADER"
+docker exec postgres psql -U xinnix -d myself -c "\copy (select * from permissions) TO '/tmp/permissions_before.csv' CSV HEADER"
+docker exec postgres psql -U xinnix -d myself -c "\copy (select * from role_permissions) TO '/tmp/rp_before.csv' CSV HEADER"
 
 # 2. seed（只增不删，幂等）
-pnpm --filter @wesale/database prisma db seed
+pnpm --filter @myself/database prisma db seed
 
 # 3. dry run，核对「失去的页面」应为空
-pnpm --filter @wesale/api exec tsx scripts/rbac-migrate-nav.ts
+pnpm --filter @myself/api exec tsx scripts/rbac-migrate-nav.ts
 
 # 4. 执行
-pnpm --filter @wesale/api exec tsx scripts/rbac-migrate-nav.ts --apply
+pnpm --filter @myself/api exec tsx scripts/rbac-migrate-nav.ts --apply
 
 # 5. 手工清理旧 setting:read/update（脚本不处理，因为它只映射 menu:*）
 #    确认已无角色依赖后执行：

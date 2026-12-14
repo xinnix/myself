@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { CustomerSegmentSpecSchema } from '@wesale/shared';
+import { CustomerSegmentSpecSchema } from '@myself/shared';
 import { permissionProcedure, router } from '../../../trpc/trpc';
 import { NotFoundBusinessException } from '../../../core/exceptions';
 import { SegmentQueryService } from '../services/segment-query.service';

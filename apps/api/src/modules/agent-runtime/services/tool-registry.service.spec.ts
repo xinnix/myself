@@ -7,7 +7,7 @@ function makeDef(overrides: Partial<AgentToolDef> = {}): AgentToolDef {
   return {
     name: 'demo_tool',
     label: '演示',
-    platform: 'wesale',
+    platform: 'myself',
     description: '演示工具',
     inputSchema: z.object({ q: z.string() }),
     execute: async (args) => ({ echo: args as Record<string, unknown> }),

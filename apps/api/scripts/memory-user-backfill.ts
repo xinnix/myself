@@ -7,7 +7,7 @@
  * ③ 歧义/缺匹配/键冲突/墓碑 → 保持挂 contact 不动（宁可少回填不可错绑；
  *    union 注入不丢这些行，仅不落 user 键）
  *
- * 运行：pnpm --filter @wesale/api exec tsx scripts/memory-user-backfill.ts [--dry-run]
+ * 运行：pnpm --filter @myself/api exec tsx scripts/memory-user-backfill.ts [--dry-run]
  * 幂等：条件更新（仅 userId 为空的行），RETIRED 墓碑不回填；
  * 行序按 status 升序（ACTIVE → NEEDS_REVIEW → SUPERSEDED），同人多 contact 键冲突时
  * 可注入行优先拿到 user 键，落败行保持挂 contact。
@@ -16,7 +16,7 @@ import { config } from 'dotenv';
 config({ path: '../../.env' });
 import { Pool } from 'pg';
 import { PrismaPg } from '@prisma/adapter-pg';
-import { PrismaClient } from '@wesale/database';
+import { PrismaClient } from '@myself/database';
 import {
   planMemoryUserBackfill,
   type BackfillMemoryRow,

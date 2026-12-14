@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { Result, Button } from 'antd';
 import { useNavigate } from 'react-router-dom';
-import { canSeeNavPage, type AdminNavLeaf } from '@wesale/shared';
+import { canSeeNavPage, type AdminNavLeaf } from '@myself/shared';
 import { useAuth } from '../auth/AuthContext';
 
 /**

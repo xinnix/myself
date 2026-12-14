@@ -22,7 +22,7 @@ export interface AgentToolDef {
   /** 中文短名（前端工具徽章展示） */
   label: string;
   /** 数据平台归属（展示元数据，仅管理端工具清单/白名单分组用，不进 LLM 规格）：
-   *  'wesale' = 本系统数据；未来接入外部平台数据源的工具内联标注区分 */
+   *  'myself' = 本系统数据；未来接入外部平台数据源的工具内联标注区分 */
   platform: string;
   /** 给 LLM 的用途说明（何时该调用、返回什么） */
   description: string;

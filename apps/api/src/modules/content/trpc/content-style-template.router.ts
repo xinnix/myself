@@ -4,7 +4,7 @@ import {
   CreateContentStyleTemplateSchema,
   parseContentStyleTextConfig,
   UpdateContentStyleTemplateSchema,
-} from '@wesale/shared';
+} from '@myself/shared';
 import { router, permissionProcedure } from '../../../trpc/trpc';
 import { NotFoundBusinessException, ErrorCodes } from '../../../core/exceptions';
 

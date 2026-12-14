@@ -1,7 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
-import type { AgentProfile } from '@wesale/database';
-import type { AgentLoopParams, AgentProfileSceneKey } from '@wesale/shared';
-import { AgentLoopParamsSchema, AgentToolsConfigSchema } from '@wesale/shared';
+import type { AgentProfile } from '@myself/database';
+import type { AgentLoopParams, AgentProfileSceneKey } from '@myself/shared';
+import { AgentLoopParamsSchema, AgentToolsConfigSchema } from '@myself/shared';
 import { PrismaService } from '../../prisma/prisma.service';
 import { SettingsService } from '../../modules/settings/settings.service';
 import { toThinkingParam } from '../utils/llm-thinking';

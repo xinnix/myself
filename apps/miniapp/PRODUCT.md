@@ -37,7 +37,7 @@ web
 ## Brand Commitments
 
 - 消费者可见品牌为「如故 Remo」（2026-11-03 拍板）：manifest name、导航栏标题、界面与对外文案可直接使用品牌名
-- 包名保持 @wesale/\*，repo 保持 weSale，不改
+- 包名保持 @myself/\*，repo 保持 weSale，不改
 
 ## Evidence on Hand
 

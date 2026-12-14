@@ -85,8 +85,8 @@ enum MessageType   { TEXT IMAGE LINK_CARD SYSTEM_NOTE }
 **V1 — 编译通过**
 
 ```bash
-pnpm --filter @wesale/shared build   # shared 包构建成功
-pnpm --filter @wesale/api type-check  # 后端类型检查通过
+pnpm --filter @myself/shared build   # shared 包构建成功
+pnpm --filter @myself/api type-check  # 后端类型检查通过
 ```
 
 **V2 — 数据库迁移成功**
@@ -146,7 +146,7 @@ p.contact.count().then(c => console.log('contacts:', c)).finally(() => p.\$disco
 **V1 — 后端启动无报错**
 
 ```bash
-pnpm --filter @wesale/api dev
+pnpm --filter @myself/api dev
 # 日志输出: Nest application successfully started
 # 无 WechatKfModule 相关报错
 ```
@@ -175,7 +175,7 @@ curl "http://localhost:3000/api/jssdk/config?url=https://example.com"
 **V5 — 类型检查通过**
 
 ```bash
-pnpm --filter @wesale/api type-check
+pnpm --filter @myself/api type-check
 ```
 
 > **Phase 1.2 通过条件**: V1 + V2 + V3 + V5 成功 → 进入 Phase 1.3
@@ -269,25 +269,25 @@ CMD ["node", "apps/landing/server.js"]
 
 ```bash
 # 本地构建镜像
-docker build -f apps/landing/Dockerfile -t wesale-landing:latest .
+docker build -f apps/landing/Dockerfile -t myself-landing:latest .
 
 # 本地验证
-docker run -p 3001:3001 wesale-landing:latest
+docker run -p 3001:3001 myself-landing:latest
 curl -I http://localhost:3001  # 返回 200
 
 # 推送到国内镜像仓库
-docker tag wesale-landing:latest registry.cn-hangzhou.aliyuncs.com/wesale/landing:latest
-docker push registry.cn-hangzhou.aliyuncs.com/wesale/landing:latest
+docker tag myself-landing:latest registry.cn-hangzhou.aliyuncs.com/myself/landing:latest
+docker push registry.cn-hangzhou.aliyuncs.com/myself/landing:latest
 
 # 在国内服务器拉取并运行
-ssh your-server "docker pull registry.cn-hangzhou.aliyuncs.com/wesale/landing:latest && docker compose up -d landing"
+ssh your-server "docker pull registry.cn-hangzhou.aliyuncs.com/myself/landing:latest && docker compose up -d landing"
 ```
 
 docker-compose.yml 片段：
 
 ```yaml
 landing:
-  image: registry.cn-hangzhou.aliyuncs.com/wesale/landing:latest
+  image: registry.cn-hangzhou.aliyuncs.com/myself/landing:latest
   ports:
     - '3001:3001'
   environment:
@@ -382,7 +382,7 @@ c.contact.list.query({page:1,pageSize:10}).then(r => console.log(r));
 
 **V4 — 前端页面渲染**
 
-- 启动前端 `pnpm --filter @wesale/admin dev`
+- 启动前端 `pnpm --filter @myself/admin dev`
 - 登录管理后台 → 侧边栏出现"访客档案"
 - 访客列表页正常渲染（空列表）
 - 点击新建 → 表单正常

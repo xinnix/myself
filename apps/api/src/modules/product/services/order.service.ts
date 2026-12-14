@@ -1,6 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { Cron, CronExpression } from '@nestjs/schedule';
-import { Prisma } from '@wesale/database';
+import { Prisma } from '@myself/database';
 import { BaseService } from '../../../common/base.service';
 import { PrismaService } from '../../../prisma/prisma.service';
 import { OrderNoService } from '../../../common/order-no.service';

@@ -3,7 +3,7 @@ import {
   COPILOT_TASK_RULE_DEFS,
   COPILOT_TASK_RULE_EVENT_TYPES,
   UpdateCopilotTaskRuleSchema,
-} from '@wesale/shared';
+} from '@myself/shared';
 
 /**
  * 任务规则登记表契约（反哺 item 25）：update strict 只放行四个可配字段；

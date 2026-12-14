@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { TRPCError } from '@trpc/server';
-import { CreateAgentProfileSchema, UpdateAgentProfileSchema } from '@wesale/shared';
+import { CreateAgentProfileSchema, UpdateAgentProfileSchema } from '@myself/shared';
 import { createCrudRouterWithCustom } from '../../../trpc/trpc.helper';
 import { permissionProcedure } from '../../../trpc/trpc';
 import { NotFoundBusinessException } from '../../../core/exceptions';

@@ -1,6 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { OnEvent } from '@nestjs/event-emitter';
-import type { Event } from '@wesale/database';
+import type { Event } from '@myself/database';
 import {
   COPILOT_TASK_RULE_DEFS,
   COPILOT_TASK_RULE_EVENT_TYPES,
@@ -9,7 +9,7 @@ import {
   renderScenarioTemplate,
   type CopilotTaskRuleDef,
   type RuleEventVars,
-} from '@wesale/shared';
+} from '@myself/shared';
 import { PrismaService } from '../../../prisma/prisma.service';
 import { EVENT_RECEIVED } from '../../event/services/event.service';
 // DI 契约：constructor 注入参数必须值导入（import type 会在 emit 时擦除 design:paramtypes，

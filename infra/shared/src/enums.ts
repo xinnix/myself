@@ -139,7 +139,7 @@ export type GiftStatus = z.infer<typeof GiftStatusEnum>;
 export const ArticleStatusEnum = z.enum(['DRAFT', 'PUBLISHED', 'OFFLINE']);
 export type ArticleStatus = z.infer<typeof ArticleStatusEnum>;
 
-// 评论作者类型（schema.prisma ArticleCommentAuthorType 同名）：顾客/官方回复（wesale 无员工域）
+// 评论作者类型（schema.prisma ArticleCommentAuthorType 同名）：顾客/官方回复（myself 无员工域）
 export const ArticleCommentAuthorTypeEnum = z.enum(['USER', 'ADMIN_OFFICIAL']);
 export type ArticleCommentAuthorType = z.infer<typeof ArticleCommentAuthorTypeEnum>;
 

@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { NotFoundException, ServiceUnavailableException } from '@nestjs/common';
-import { Prisma } from '@wesale/database';
+import { Prisma } from '@myself/database';
 import { ArticleSummaryService } from './article-summary.service';
 
 const DIGEST = { points: ['要点一', '要点二', '要点三'], takeaway: '和你有关的行动提示' };

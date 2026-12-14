@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { BossAgentChatEvent } from '@wesale/shared';
+import type { BossAgentChatEvent } from '@myself/shared';
 import { BossAgentService } from './boss-agent.service';
 import { ToolRegistryService } from './tool-registry.service';
 import { LlmClientService } from '../../../shared/services/llm-client.service';
@@ -83,7 +83,7 @@ describe('BossAgentService.chat', () => {
       {
         name: 'query_sales_overview',
         label: '销售概览',
-        platform: 'wesale',
+        platform: 'myself',
         description: '概览',
         inputSchema: z.object({ preset: z.string() }),
         execute: async () =>

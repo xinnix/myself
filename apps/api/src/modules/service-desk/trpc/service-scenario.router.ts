@@ -5,7 +5,7 @@ import {
   SERVICE_SCENARIO_SAMPLES,
   ServiceScenarioKeySchema,
   makeUpdateServiceScenarioSchema,
-} from '@wesale/shared';
+} from '@myself/shared';
 import { router, permissionProcedure } from '../../../trpc/trpc';
 import {
   ErrorCodes,

@@ -1,5 +1,5 @@
 import { Injectable, Logger } from '@nestjs/common';
-import type { BossChatHistory } from '@wesale/shared';
+import type { BossChatHistory } from '@myself/shared';
 import { RedisService } from '../../../shared/services/redis.service';
 import {
   AIBOT_HISTORY_MAX_TURNS,

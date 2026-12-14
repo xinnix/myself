@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { CreateLiveCodeSchema, LiveCodeStatusSchema, UpdateLiveCodeSchema } from '@wesale/shared';
+import { CreateLiveCodeSchema, LiveCodeStatusSchema, UpdateLiveCodeSchema } from '@myself/shared';
 import { router, permissionProcedure } from '../../../trpc/trpc';
 import { getLiveCodeService } from '../../../trpc/trpc';
 

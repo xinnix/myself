@@ -1,22 +1,23 @@
-# AGENTS.md - 如故 Remo Monorepo 开发指南
+# AGENTS.md - MYSELF 服装线 Monorepo 开发指南
 
 ## 🎯 产品定位
 
-**如故 Remo（remo）**：面向电商/私域商家的 B2B 工具——微信客服 AI 全自动接待 + 企微侧边栏销售 Copilot + 会员积分留存 + 小程序商城。单实例售卖（每商家一套部署）。
+**MYSELF 服装线**：服装连锁的零售与私域经营系统——采购、库存、调拨、门店扫码开单，接到企微私域复购。从如故 `weSale@2c5d7bf` 分叉；私域底座原样复用，进销存新建。单实例售卖（每商家一套部署）。
 
 ### 核心能力
 
-- ✅ 微信客服（KF）AI 自动接待，含逼单建单与转人工（F2）
-- ✅ 企微侧边栏 Copilot：客户画像 + 3 策略话术生成 + 产品卡片发送
-- ✅ 小程序商城：浏览 → 下单 → JSAPI 支付闭环
-- ✅ 会员积分：积分商城（礼品兑换）、会员等级
-- ✅ 完整 RBAC 权限系统（Admin 端）+ 双用户认证体系（Admin + User）
-- ✅ 员工管理（企微通讯录同步 + 活码获客归因）
+- 🔨 采购闭环：拍采购单识别、校对、验货入库、定价、价签、上架（M2）
+- 🔨 库存：总仓与门店两级，余额 + 只追加流水，调拨发货与收货（M1/M3）
+- 🔨 门店销售：扫吊牌开单、业绩归属、扫码支付、确认交付（M3）
+- ✅ 私域底座（如故）：企微侧边栏 Copilot、客户画像与记忆、任务规则引擎、群发/朋友圈
+- ✅ 小程序商城：浏览 → 下单 → JSAPI 支付闭环（M1 加色码选择）
+- ✅ 完整 RBAC 权限系统 + 三套身份面（Admin / 小程序 User / 企微 Member）
 
 ### 角色分工
 
-- 产品/路线图：`docs/ROADMAP.md`（进度台账）+ `docs/product/prd.md`（PRD SSOT）
-- 工程规范：本文件 + `CLAUDE.md`（含编码行为准则与 Schema 变更流程）
+- 整体方案：`docs/apparel/assessment.md`（决策 D1–D13 在此）
+- 产品逻辑：`docs/apparel/product-plan.md`；实施计划：`docs/apparel/implementation-plan.md`
+- 进度台账：`docs/ROADMAP.md`；工程规范：本文件 + `CLAUDE.md`
 
 ---
 
@@ -43,9 +44,10 @@
 
 ```
 apps/
-├── api/          # NestJS 后端，业务逻辑在 *.service.ts
+├── api/          # NestJS 后端，业务逻辑在 *.service.ts（零售在 modules/retail/）
 ├── admin/        # Refine 前端，tRPC 强类型调用
-└── miniapp/      # uni-app 小程序，RESTful API
+├── miniapp/      # uni-app 顾客小程序，RESTful API
+└── sidebar/      # 企微侧边栏 H5
 infra/
 ├── database/     # Prisma Schema + Client
 └── shared/       # Zod Schema + 类型定义
@@ -66,18 +68,19 @@ pnpm build                      # 构建全部项目
 ### 单独启动
 
 ```bash
-pnpm --filter @wesale/api dev       # 后端
-pnpm --filter @wesale/admin dev     # Admin 前端
-pnpm --filter @wesale/miniapp dev   # 小程序 H5
-pnpm --filter @wesale/miniapp dev:mp-weixin  # 微信小程序
+pnpm --filter @myself/api dev       # 后端
+pnpm --filter admin dev             # Admin 前端
+pnpm --filter @myself/miniapp dev   # 小程序 H5
+pnpm --filter @myself/miniapp dev:mp-weixin  # 微信小程序
+pnpm --filter @myself/sidebar dev   # 企微侧边栏
 ```
 
 ### 数据库操作
 
 ```bash
-pnpm --filter @wesale/database prisma generate   # 生成 Client
-pnpm --filter @wesale/database prisma migrate dev # 运行迁移
-pnpm --filter @wesale/database prisma db seed     # 执行 Seed（推荐使用 /seed-data）
+pnpm --filter @myself/database prisma generate   # 生成 Client
+pnpm --filter @myself/database prisma migrate dev # 运行迁移
+pnpm --filter @myself/database prisma db seed     # 执行 Seed（推荐使用 /seed-data）
 ```
 
 **⚠️ 重要：Prisma Seed 问题解决方案**
@@ -94,12 +97,12 @@ pnpm --filter @wesale/database prisma db seed     # 执行 Seed（推荐使用 /
 
    ```bash
    for f in seed-base seed-kf seed-mall seed-copilot; do
-     docker exec -i postgres psql -U xinnix -d wesale -v ON_ERROR_STOP=1 \
+     docker exec -i postgres psql -U xinnix -d myself -v ON_ERROR_STOP=1 \
        < infra/database/prisma/$f.sql
    done
    ```
 
-**Seed 脚本位置**（mock 人设：皮肤精老刘护肤 IP）：
+**Seed 脚本位置**（如故遗留的护肤 mock 数据，服装线数据待 M1 重建）：
 
 - `infra/database/prisma/seed-base.sql` - 管理端（Admin、Role、Permission）
 - `infra/database/prisma/seed-kf.sql` - 微信客服链路（访客/会话/消息）
@@ -141,7 +144,7 @@ export class ProductService extends BaseService<Product> {
 
 - `schema.prisma` 是唯一的模型真理源
 - `infra/shared` 是唯一的验证真理源
-- 所有端共享 `@wesale/shared` 类型
+- 所有端共享 `@myself/shared` 类型
 
 ### 2. 双用户认证体系
 
@@ -215,9 +218,10 @@ export class ProductService extends BaseService<Product> {
 
 ## 📚 参考文档
 
-- **产品定义（SSOT）**：`docs/product/prd.md`（修订过程见 `docs/archive/prd-copilot.md`）
+- **整体方案（SSOT）**：`docs/apparel/assessment.md`
+- **产品逻辑**：`docs/apparel/product-plan.md`
+- **实施计划**：`docs/apparel/implementation-plan.md`
 - **路线图与进度台账**：`docs/ROADMAP.md`
-- **演示蓝本**：`docs/archive/demo-blueprint.md`（已归档）
-- **任务池**：`docs/product/backlog.md`
+- **上游如故 PRD 基线**：`docs/product/prd.md`（服装线差异以 `docs/apparel/` 为准）
 - **系统设计规范**：`docs/dev/system-spec.md`
 - **部署**：`docs/ops/deployment.md`；**环境变量**：`docs/ops/env-configuration-guide.md`

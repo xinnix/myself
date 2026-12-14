@@ -20,7 +20,7 @@ export default defineConfig({
   server: {
     port: 5180, // 避开 admin 的 5173
     host: true, // 允许 frpc 经 host.docker.internal 进来
-    allowedHosts: ['wesale.classmaster.cn'], // Vite 7 对自定义域名默认 403
+    allowedHosts: ['myself.classmaster.cn'], // Vite 7 对自定义域名默认 403
     // 隧道模式下 HMR 必须显式声明 wss+443，否则页面能开但永不热更新
     ...(TUNNEL ? { hmr: { protocol: 'wss' as const, clientPort: 443 } } : {}),
     proxy: {

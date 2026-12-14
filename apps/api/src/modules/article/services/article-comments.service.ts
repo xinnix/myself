@@ -4,8 +4,8 @@ import {
   UnauthorizedException,
   UnprocessableEntityException,
 } from '@nestjs/common';
-import { Prisma } from '@wesale/database';
-import type { ArticleCommentListQuery } from '@wesale/shared';
+import { Prisma } from '@myself/database';
+import type { ArticleCommentListQuery } from '@myself/shared';
 import { KfComplianceService } from '../../conversation/services/kf-compliance.service';
 import { PrismaService } from '../../../prisma/prisma.service';
 

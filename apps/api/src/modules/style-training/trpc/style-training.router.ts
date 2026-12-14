@@ -3,7 +3,7 @@ import {
   AgentStyleProfileSchema,
   StyleBatchSourceTypeSchema,
   StyleExampleDraftSchema,
-} from '@wesale/shared';
+} from '@myself/shared';
 import { router, permissionProcedure, getStyleTrainingService } from '../../../trpc/trpc';
 import { parseChatLog, MAX_LINES } from '../services/chat-log-parser';
 

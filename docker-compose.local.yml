@@ -11,8 +11,8 @@ services:
     build:
       context: .
       dockerfile: Dockerfile.api
-    image: ${PROJECT_NAME:-wesale}-api:v1-local
-    container_name: ${PROJECT_NAME:-wesale}-api-local
+    image: ${PROJECT_NAME:-myself}-api:v1-local
+    container_name: ${PROJECT_NAME:-myself}-api-local
     ports:
       - '3000:3000'
     env_file:
@@ -20,8 +20,8 @@ services:
     restart: unless-stopped
 
   admin:
-    image: ${PROJECT_NAME:-wesale}-admin:v1-local
-    container_name: ${PROJECT_NAME:-wesale}-admin-local
+    image: ${PROJECT_NAME:-myself}-admin:v1-local
+    container_name: ${PROJECT_NAME:-myself}-admin-local
     ports:
       - '8081:80'
     env_file:
@@ -30,19 +30,4 @@ services:
       VITE_API_URL: http://localhost:3000/trpc
     depends_on:
       - api
-    restart: unless-stopped
-
-  landing:
-    build:
-      context: .
-      dockerfile: ./Dockerfile.landing
-    image: ${PROJECT_NAME:-wesale}-landing:v1-local
-    container_name: ${PROJECT_NAME:-wesale}-landing-local
-    ports:
-      - '3001:3001'
-    env_file:
-      - .env.prod
-    environment:
-      NEXT_PUBLIC_KF_URL: ${NEXT_PUBLIC_KF_URL:-}
-      NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-http://localhost:3000}
     restart: unless-stopped

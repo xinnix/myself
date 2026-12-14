@@ -7,7 +7,7 @@
 --   条目口径来自《皮肤精老刘背景理解》报告（先判断后推荐 / 最小必要 / 允许不成交 / 红旗就医）。
 -- 幂等：固定主键 + ON CONFLICT / 按条件 UPDATE，可重复执行。
 -- 依赖：seed-mall.sql（复购任务引用 orders）之后执行。
--- 执行：docker exec -i postgres psql -U xinnix -d wesale -v ON_ERROR_STOP=1 \
+-- 执行：docker exec -i postgres psql -U xinnix -d myself -v ON_ERROR_STOP=1 \
 --        < infra/database/prisma/seed-copilot.sql
 -- ============================================================
 

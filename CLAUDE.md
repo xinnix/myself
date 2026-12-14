@@ -1,16 +1,17 @@
-# 如故 Remo — 商家工作台全栈单体
+# MYSELF 服装线 — 零售与私域一体化单体
 
-面向电商/私域商家的 B2B 工具（微信客服 AI 接待 + 企微侧边栏 Copilot + 会员积分 + 小程序商城），由脚手架演化而来。产品定义见 `docs/product/prd.md`（SSOT），路线图见 `docs/ROADMAP.md`。
+服装连锁的零售与私域经营系统：采购、库存、调拨、门店扫码开单，接到企微私域复购。从如故 `weSale@2c5d7bf` 分叉；私域底座原样复用，进销存新建。
+
+**开始任何任务前先读**：`docs/apparel/assessment.md`（整体方案与决策 D1–D13）。产品逻辑见 `docs/apparel/product-plan.md`，当前进度见 `docs/ROADMAP.md`，实施计划见 `docs/apparel/implementation-plan.md`。
 
 ## 核心特性
 
-- RBAC 权限系统（Admin 端）
-- 双用户认证体系（Admin + User，支持微信登录）
-- 微信支付集成（JSAPI + 退款）
-- 开箱即用的 CRUD 模板生成（genModule）
-- 端到端类型安全（tRPC）
-- 多端支持（Admin 后台 + 小程序）
-- Monorepo 统一管理
+- 采购闭环：拍采购单识别、校对、验货入库、定价、价签、上架
+- 库存：总仓与门店两级，余额 + 只追加流水，调拨发货与收货
+- 门店销售：店员扫吊牌开单、业绩归属、扫码支付、确认交付
+- 私域复用：支付即连接、顾问指向卖方、回访/到货/新品/召回任务
+- RBAC 权限系统 + 三套身份面（Admin / 小程序 User / 企微 Member）
+- 端到端类型安全（tRPC）+ Monorepo 统一管理
 
 ## 技术栈
 
@@ -27,11 +28,13 @@
 apps/
 ├── api/          # NestJS 后端，业务逻辑在 *.service.ts
 ├── admin/        # Refine 前端，tRPC 强类型调用
-└── miniapp/      # uni-app 小程序壳（登录 + 个人中心 + 首页）
+├── miniapp/      # uni-app 顾客小程序
+└── sidebar/      # 企微侧边栏 H5
 infra/
 ├── database/     # Prisma Schema + Client + Seed
 └── shared/       # Zod Schema + 类型定义
-docs/             # 技术文档
+docs/             # 技术文档（服装线方案在 docs/apparel/）
+demo/             # 概念演示，不参与构建
 .claude/          # Claude Code skills/agents/commands
 ```
 
@@ -76,6 +79,28 @@ pnpm dev                        # 启动全部服务（API + Admin + Miniapp）
 | `/seed-data`           | 创建假数据                                   |
 | `/simplify`            | 简化代码，提升复用性                         |
 
+## 服装线约定
+
+### 复用边界（assessment.md §2.3、§3）
+
+- **私域底座原样复用**：OneID、企微联系我、顾问分配、客户画像/记忆、任务规则引擎、群发/朋友圈、积分、侧边栏、客服 AI、偏好题、后台权限。
+- **进销存新建**：SKU、库存余额与流水、采购单、调拨发货单、退换货、盘点、价签打印、业绩报表、员工端。
+- **零售代码隔离在 `apps/api/src/modules/retail/`**，对如故基线只做可空列手术（只加可空列或追加枚举值），保证存量数据和上游合并不受影响。
+
+### 五条不可绕开的铁律
+
+1. 价格以系统为准，店员不能改价。
+2. 库存不为负：开单先占住，没付成自动放回。
+3. 每一件货来去有据：库存只认流水，余额与流水同一事务写入，只追加不改历史。
+4. 业绩只认扫码开单的人。
+5. 卖的人就是顾问，老顾客的归属不变。
+
+### 迁移与数据
+
+- 新增模型追加在 schema 末尾，金额字段沿用「分」的口径，枚举用 Prisma enum。
+- 迁移文件按时间戳命名，追加在现有 82 个迁移之后；初始化数据（如规则行）随迁移 INSERT，不只放 seed（生产只跑 `migrate deploy`）。
+- 存量商品迁移期生成一个默认 SKU，避免 `CartItem`/`OrderItem` 出现无 SKU 的行。
+
 ## 编码规范
 
 ### 后端 CRUD 模式
@@ -100,7 +125,7 @@ export class ProductService extends BaseService<Product> {
 
 - `schema.prisma` 是唯一的模型真理源
 - `infra/shared` 是唯一的验证真理源
-- 所有端共享 `@wesale/shared` 类型
+- 所有端共享 `@myself/shared` 类型
 
 ## Schema 变更流程
 
@@ -109,7 +134,7 @@ export class ProductService extends BaseService<Product> {
 ```
 1. 修改 schema.prisma
 2. /db-migrate                    → 生成迁移 SQL + 应用到本地库 + 生成 Prisma Client + Seed
-3. /sync                          → 重新构建 @wesale/shared（Zod Schema 与 Prisma Client 对齐）
+3. /sync                          → 重新构建 @myself/shared（Zod Schema 与 Prisma Client 对齐）
 4. git add infra/database/prisma/migrations/ && git commit && git push
 5. CI 自动 prisma migrate deploy  → 生产数据库同步
 ```
@@ -139,7 +164,7 @@ export class ProductService extends BaseService<Product> {
 ## Seed 数据
 
 ```bash
-docker exec -i postgres psql -U xinnix -d wesale < infra/database/prisma/seed-base.sql
+docker exec -i postgres psql -U xinnix -d myself < infra/database/prisma/seed-base.sql
 ```
 
 测试账号：

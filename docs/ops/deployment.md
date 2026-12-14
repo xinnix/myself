@@ -1,15 +1,15 @@
 # 部署指南
 
-## 双环境域名架构（生产 remo / 开发 wesale）
+## 双环境域名架构（生产 remo / 开发 myself）
 
 生产与开发通过「域名 + 企微应用」双维度隔离，互不干扰：
 
 |          | 生产环境                                                        | 开发环境                                                          |
 | -------- | --------------------------------------------------------------- | ----------------------------------------------------------------- |
-| 域名     | `remo.classmaster.cn`（admin 子域 `admin-remo.classmaster.cn`） | `wesale.classmaster.cn`                                           |
+| 域名     | `remo.classmaster.cn`（admin 子域 `admin-remo.classmaster.cn`） | `myself.classmaster.cn`                                           |
 | 运行位置 | 服务器容器（`docker-compose.prod.yml` + ghcr 镜像）             | 本机 dev（openresty → frps → frpc → `host.docker.internal:3000`） |
 | 企微应用 | 生产自建应用 + 生产客服账号（独立 agentid/secret/token/aeskey） | 开发自建应用 + 开发客服账号                                       |
-| 数据库   | 1Panel PostgreSQL `wesale-prod`                                 | 本机 postgres                                                     |
+| 数据库   | 1Panel PostgreSQL `myself-prod`                                 | 本机 postgres                                                     |
 
 ### 生产主域路由表（openresty，`remo.classmaster.cn` server 块）
 
@@ -53,7 +53,7 @@ location / { proxy_pass http://127.0.0.1:8081; }
 
 > **域名必须是「一级子域」**（横杠命名 `admin-remo`，而非 `admin.remo`）：服务器现有证书为泛域名 `*.classmaster.cn`，只覆盖一级子域，二级子域（`admin.remo.…`）会证书不匹配。
 
-### 开发域（`wesale.classmaster.cn`）
+### 开发域（`myself.classmaster.cn`）
 
 openresty 现有站点保持「整域 → frps vhost → frpc → 本机 3000」不动。本地联调需要临时恢复时，把生产主域的 `/api/`、`/sidebar/`（按需含 `/images/`、`/WW_verify_`）的 `proxy_pass` 临时指回 frps 端口即可；两种模式不共存。
 
@@ -103,7 +103,7 @@ curl -sI https://admin-remo.classmaster.cn/ | head -1           # → 200（admi
 - **admin 功能**：登录（tRPC `/trpc` 同域）→ 列表页加载 → 图片上传（`/api/upload`）→ 封面图回显
 - **SSE 流式**：侧边栏「分析」生成时事件应增量到达（`proxy_buffering off` 生效）；可 `curl -N` 直接打 `/api/sidebar/analyze` 观察
 - **企微真机**：生产客服号发消息 → AI 自动回复；聊天工具栏打开侧边栏 → OAuth → 画像 → 3 策略生成 → 发送
-- **开发域回归**：`wesale.classmaster.cn` 现有链路（KF 回调到本机、侧边栏联调）不受影响，抽查即可
+- **开发域回归**：`myself.classmaster.cn` 现有链路（KF 回调到本机、侧边栏联调）不受影响，抽查即可
 
 ## Docker 部署（推荐）
 

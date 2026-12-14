@@ -4,7 +4,7 @@ import type {
   AdvisorPublicSource,
   AdvisorSource,
   AdvisorView,
-} from '@wesale/shared';
+} from '@myself/shared';
 import { BusinessException } from '../../../core/exceptions';
 import { PrismaService } from '../../../prisma/prisma.service';
 import { EventService } from '../../event/services/event.service';

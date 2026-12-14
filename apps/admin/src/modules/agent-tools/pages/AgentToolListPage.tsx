@@ -52,7 +52,7 @@ const SCOPE_DESCRIPTIONS: Record<ToolScope, string> = {
 
 /** 平台归属展示（与后端 AgentToolDef.platform 对齐） */
 const PLATFORM_TAGS: Record<string, { label: string; color: string }> = {
-  wesale: { label: '如故', color: 'blue' },
+  myself: { label: '如故', color: 'blue' },
 };
 
 export function AgentToolListPage() {

@@ -4,7 +4,7 @@ import {
   COPILOT_TASK_RULE_ACTION_META,
   COPILOT_TASK_RULE_ASSIGN_TO_META,
   UpdateCopilotTaskRuleSchema,
-} from '@wesale/shared';
+} from '@myself/shared';
 import { router, permissionProcedure } from '../../../trpc/trpc';
 import { ErrorCodes, NotFoundBusinessException } from '../../../core/exceptions';
 

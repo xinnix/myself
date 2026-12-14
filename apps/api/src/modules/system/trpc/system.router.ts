@@ -1,4 +1,4 @@
-import { SETTING_GROUPS } from '@wesale/shared';
+import { SETTING_GROUPS } from '@myself/shared';
 import { PrismaService } from '../../../prisma/prisma.service';
 import { isLocalLlmEndpoint, llmEndpointHost } from '../../../shared/utils/llm-endpoint';
 import {

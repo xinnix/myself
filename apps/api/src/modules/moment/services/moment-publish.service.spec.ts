@@ -15,7 +15,7 @@ import { MomentPublishService } from './moment-publish.service';
 
 const readFileMock = vi.mocked(fs.readFile);
 
-const SERVER_URL = 'https://wesale.classmaster.cn';
+const SERVER_URL = 'https://myself.classmaster.cn';
 
 function createService(serverUrl: string = SERVER_URL) {
   const settings = {

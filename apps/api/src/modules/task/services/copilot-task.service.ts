@@ -175,7 +175,7 @@ export class CopilotTaskService {
     if (count > 0) this.logger.log(`过期跟进任务降级 ${count} 条`);
   }
 
-  // ─── 催办 / 改期（反哺 item 25，M4-A 同款能力对齐 wesale Employee 归属）──────
+  // ─── 催办 / 改期（反哺 item 25，M4-A 同款能力对齐 myself Employee 归属）──────
 
   /**
    * 归属校验：派单任务仅归属销售可操作；无主任务任何销售可操作（对齐侧边栏可见性

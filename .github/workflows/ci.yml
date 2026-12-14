@@ -13,7 +13,6 @@ env:
   REGISTRY: ghcr.io
   IMAGE_NAME_API: ${{ github.repository }}-api
   IMAGE_NAME_ADMIN: ${{ github.repository }}-admin
-  IMAGE_NAME_LANDING: ${{ github.repository }}-landing
   VITE_API_URL: /trpc
 
 jobs:
@@ -35,8 +34,8 @@ jobs:
 
       - name: Type Check
         # generate 必须走 exec：database 包没有 generate script，
-        # `pnpm --filter @wesale/database generate` 会空转导致 Prisma client 缺失
-        run: pnpm --filter @wesale/shared build && pnpm --filter @wesale/database exec prisma generate && pnpm type-check
+        # `pnpm --filter @myself/database generate` 会空转导致 Prisma client 缺失
+        run: pnpm --filter @myself/shared build && pnpm --filter @myself/database exec prisma generate && pnpm type-check
 
   lint:
     runs-on: ubuntu-latest
@@ -79,10 +78,10 @@ jobs:
       - run: pnpm install --frozen-lockfile
 
       - name: Build shared package
-        run: pnpm --filter @wesale/shared build
+        run: pnpm --filter @myself/shared build
 
       - name: Generate Prisma Client
-        run: pnpm --filter @wesale/database exec prisma generate
+        run: pnpm --filter @myself/database exec prisma generate
 
       - name: Run tests
         run: pnpm test
@@ -148,20 +147,6 @@ jobs:
             type=sha,prefix={{branch}}-,enable=${{ github.event_name == 'push' }}
             type=raw,value=latest,enable={{is_default_branch}}
 
-      - name: Docker metadata for Landing
-        id: meta-landing
-        uses: docker/metadata-action@v5
-        with:
-          images: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME_LANDING }}
-          tags: |
-            type=ref,event=branch
-            type=ref,event=pr
-            type=semver,pattern={{version}}
-            type=semver,pattern={{major}}.{{minor}}
-            # {{branch}} 仅 push 事件非空：PR/dispatch 下为空串会产出裸 "-" 开头的非法 tag
-            type=sha,prefix={{branch}}-,enable=${{ github.event_name == 'push' }}
-            type=raw,value=latest,enable={{is_default_branch}}
-
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v3
 
@@ -193,16 +178,6 @@ jobs:
           build-args: |
             VITE_API_URL=${{ env.VITE_API_URL }}
 
-      - name: Build and push Landing image
-        uses: docker/build-push-action@v5
-        with:
-          context: .
-          file: ./Dockerfile.landing
-          push: true
-          tags: ${{ steps.meta-landing.outputs.tags }}
-          labels: ${{ steps.meta-landing.outputs.labels }}
-          target: production
-
       - name: Deployment summary
         run: |
           echo "## Deployment Summary" >> $GITHUB_STEP_SUMMARY
@@ -217,9 +192,4 @@ jobs:
           echo "### Admin Image" >> $GITHUB_STEP_SUMMARY
           echo '```bash' >> $GITHUB_STEP_SUMMARY
           echo "${{ steps.meta-admin.outputs.tags }}" | tr ' ' '\n' | sed 's/^/docker pull /' >> $GITHUB_STEP_SUMMARY
-          echo '```' >> $GITHUB_STEP_SUMMARY
-          echo "" >> $GITHUB_STEP_SUMMARY
-          echo "### Landing Image" >> $GITHUB_STEP_SUMMARY
-          echo '```bash' >> $GITHUB_STEP_SUMMARY
-          echo "${{ steps.meta-landing.outputs.tags }}" | tr ' ' '\n' | sed 's/^/docker pull /' >> $GITHUB_STEP_SUMMARY
           echo '```' >> $GITHUB_STEP_SUMMARY

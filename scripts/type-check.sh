@@ -4,7 +4,7 @@
 set -e -o pipefail
 
 echo "Type checking API..."
-pnpm --filter @wesale/api exec tsc --noEmit 2>&1 | head -20
+pnpm --filter @myself/api exec tsc --noEmit 2>&1 | head -20
 
 echo "Type checking Admin..."
 # admin 的 tsconfig.json 是 solution-style（files: []），裸 tsc 空转查 0 文件，

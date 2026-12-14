@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { SETTING_GROUPS } from '@wesale/shared';
+import { SETTING_GROUPS } from '@myself/shared';
 import { canAccessGroup, permissionOfGroup, readableDomains } from './settings-permission';
 
 /**

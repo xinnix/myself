@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { TAG_NAME_MAX } from '@wesale/shared';
+import { TAG_NAME_MAX } from '@myself/shared';
 import { createCrudRouterWithCustom } from '../../../trpc/trpc.helper';
 import { permissionProcedure } from '../../../trpc/trpc';
 import { TagDefService } from '../services/tag-def.service';

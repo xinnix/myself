@@ -864,7 +864,7 @@ function generateInsertSQL(model: ModelDef, count: number): string {
 // ============================================================
 
 function executeSQL(sql: string): void {
-  const dockerCommand = 'docker exec -i postgres psql -U xinnix -d wesale';
+  const dockerCommand = 'docker exec -i postgres psql -U xinnix -d myself';
   try {
     execSync(dockerCommand, {
       input: sql,

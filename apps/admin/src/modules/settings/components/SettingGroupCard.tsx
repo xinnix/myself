@@ -15,7 +15,7 @@ import {
   Typography,
 } from 'antd';
 import { LinkOutlined, ReloadOutlined, SaveOutlined } from '@ant-design/icons';
-import { isSuperAdminUser, type SettingFieldView } from '@wesale/shared';
+import { isSuperAdminUser, type SettingFieldView } from '@myself/shared';
 import { useAuth } from '../../../shared/auth';
 import { getTrpcClient } from '../../../shared/trpc/trpcClient';
 import type { LooseValue } from '../../../types/api';

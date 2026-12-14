@@ -46,7 +46,7 @@ function urgeTaskTool(prisma: PrismaService, tasks: CopilotTaskService): AgentTo
   return {
     name: 'urge_task',
     label: '催办任务',
-    platform: 'wesale',
+    platform: 'myself',
     description:
       '催办一条跟进任务，记录催办痕迹（累计催办次数 + 催办人），适合任务临期未办、顾客追问进度时使用。仅任务归属的销售可催办（无主任务任何销售可催办）；需要任务的 id（先从任务列表/详情拿到）；催办不会改变任务的状态。',
     inputSchema: z.object({
@@ -80,7 +80,7 @@ function rescheduleTaskTool(prisma: PrismaService, tasks: CopilotTaskService): A
   return {
     name: 'reschedule_task',
     label: '任务改期',
-    platform: 'wesale',
+    platform: 'myself',
     description:
       '把一条跟进任务改期到新的触发时间（只改时间，不改任务内容）。仅任务归属的销售可改期（无主任务任何销售可改期）。需要任务 id 与新的触发时间 triggerAt（ISO 8601 字符串，如 2026-12-12T10:00:00+08:00），可附一句改期原因；用户说「改到周五」这类模糊时间时先换算成具体日期时间再调用。',
     inputSchema: z.object({

@@ -11,7 +11,7 @@ import {
 } from '@nestjs/common';
 import { Throttle } from '@nestjs/throttler';
 import { z } from 'zod';
-import { ArticleCommentListQuerySchema, CreateArticleCommentSchema } from '@wesale/shared';
+import { ArticleCommentListQuerySchema, CreateArticleCommentSchema } from '@myself/shared';
 import { JwtAuthGuard } from '../../../core/guards/jwt.guard';
 import { CurrentUser } from '../../auth/decorators/decorators';
 import { OptionalUserJwtAuthGuard } from '../../assistant/guards/optional-user-jwt.guard';

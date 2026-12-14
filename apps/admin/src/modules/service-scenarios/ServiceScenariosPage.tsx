@@ -14,8 +14,8 @@ import {
   Typography,
 } from 'antd';
 import { EditOutlined } from '@ant-design/icons';
-import { renderScenarioTemplate } from '@wesale/shared';
-import type { ServiceScenarioDTO, UpdateServiceScenarioInput } from '@wesale/shared';
+import { renderScenarioTemplate } from '@myself/shared';
+import type { ServiceScenarioDTO, UpdateServiceScenarioInput } from '@myself/shared';
 import { getTrpcClient } from '../../shared/trpc/trpcClient';
 
 const TRIGGER_TAG: Record<string, { color: string; text: string }> = {

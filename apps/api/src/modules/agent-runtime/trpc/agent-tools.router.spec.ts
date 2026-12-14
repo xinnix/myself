@@ -12,7 +12,7 @@ import { MALL_TOOL_REGISTRY } from '../../assistant/assistant.tokens';
  * mall=MALL_TOOL_REGISTRY）+ platform 元数据透出。
  * mall 渠道注册表在运行但曾未纳管——本组用例是纳管回归锚点。
  */
-function makeDef(name: string, platform = 'wesale'): AgentToolDef {
+function makeDef(name: string, platform = 'myself'): AgentToolDef {
   return {
     name,
     label: name,
@@ -85,17 +85,17 @@ describe('agentTools.getMany', () => {
 
   it('platform 字段透出（内省返回项含平台归属元数据）', async () => {
     const res = await caller.getMany({ scope: 'mall' });
-    expect(res.items[0].platform).toBe('wesale');
+    expect(res.items[0].platform).toBe('myself');
     expect(res.items[0].parameters).toMatchObject({ type: 'object' });
   });
 
-  it('非 wesale 平台的工具同样透出标注值', async () => {
+  it('非 myself 平台的工具同样透出标注值', async () => {
     mallRegistry.register([makeDef('query_external_data', 'external')]);
     const res = await caller.getMany({ scope: 'mall' });
     const byName = Object.fromEntries(
       res.items.map((i: { name: string; platform: string }) => [i.name, i.platform]),
     );
     expect(byName.query_external_data).toBe('external');
-    expect(byName.query_my_orders).toBe('wesale');
+    expect(byName.query_my_orders).toBe('myself');
   });
 });

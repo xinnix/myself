@@ -1,6 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
-import type { CopilotIntentAnalysis } from '@wesale/shared';
-import { parseCopilotIntent } from '@wesale/shared';
+import type { CopilotIntentAnalysis } from '@myself/shared';
+import { parseCopilotIntent } from '@myself/shared';
 import { AgentResolverService } from '../../../shared/services/agent-resolver.service';
 import { IndustryContextService } from '../../../shared/services/industry-context.service';
 import { LlmClientService, type LlmTraceMeta } from '../../../shared/services/llm-client.service';

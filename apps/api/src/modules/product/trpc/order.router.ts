@@ -5,7 +5,7 @@ import {
   PAID_LIKE_STATUSES,
   RefundOrderSchema,
   ShipOrderSchema,
-} from '@wesale/shared';
+} from '@myself/shared';
 import { createCrudRouterWithCustom } from '../../../trpc/trpc.helper';
 import { permissionProcedure } from '../../../trpc/trpc';
 import {

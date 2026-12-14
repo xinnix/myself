@@ -1,7 +1,7 @@
 import { Badge, Button, Card, List, Space, Typography } from 'antd';
 import { ApiOutlined, RightOutlined } from '@ant-design/icons';
 import { useNavigate } from 'react-router-dom';
-import { isSuperAdminUser } from '@wesale/shared';
+import { isSuperAdminUser } from '@myself/shared';
 import { SETTINGS_TAB_ITEMS, TAB_DOMAINS } from '../constants';
 import { useAuth } from '../../../shared/auth';
 import { useSettings } from '../components/useSettings';

@@ -1,11 +1,11 @@
 import { Injectable } from '@nestjs/common';
-import { ContactWindow, Prisma } from '@wesale/database';
+import { ContactWindow, Prisma } from '@myself/database';
 import {
   UserServicePreferences,
   UserServicePreferencesSchema,
   UpdateServiceSettingsInput,
   PreferenceQuestionKey,
-} from '@wesale/shared';
+} from '@myself/shared';
 import { PrismaService } from '../../../prisma/prisma.service';
 import {
   ContactMemoryService,

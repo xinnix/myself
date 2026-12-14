@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { CreateRoleSchema, UpdateRoleSchema, UpdateRolePermissionsSchema } from '@wesale/shared';
+import { CreateRoleSchema, UpdateRoleSchema, UpdateRolePermissionsSchema } from '@myself/shared';
 import { createCrudRouterWithCustom } from '../../../trpc/trpc.helper';
 import { permissionProcedure } from '../../../trpc/trpc';
 import {

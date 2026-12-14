@@ -9,7 +9,7 @@ import {
   StopOutlined,
 } from '@ant-design/icons';
 import dayjs, { type Dayjs } from 'dayjs';
-import type { CampaignMsgType } from '@wesale/shared';
+import type { CampaignMsgType } from '@myself/shared';
 import { StandardListPage } from '../../../shared/components/StandardListPage';
 import { useTrpcMutation } from '../../../shared/hooks/useTrpcQuery';
 import { CampaignFormDrawer, type CampaignEditTarget } from '../components/CampaignFormDrawer';
