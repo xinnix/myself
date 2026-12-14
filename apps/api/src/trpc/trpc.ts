@@ -3,6 +3,7 @@ import { ZodError } from 'zod';
 import { PrismaService } from '../prisma/prisma.service';
 import { FileStorageService } from '../shared/services/file-storage.service';
 import { OrderService } from '../modules/product/services/order.service';
+import { StockService } from '../modules/retail/services/stock.service';
 import { WechatPayService } from '../modules/payment/services/wechat-pay.service';
 import { WechatKfApiService } from '../modules/wechat-kf/services/kf-api.service';
 import { WechatService } from '../modules/wechat/wechat.service';
@@ -39,6 +40,7 @@ import { assembleFileUrlsDeep, resolveServerUrl } from '../shared/utils/file-url
 let prismaServiceInstance: PrismaService | null = null;
 let fileStorageServiceInstance: FileStorageService | null = null;
 let orderServiceInstance: OrderService | null = null;
+let stockServiceInstance: StockService | null = null;
 let wechatPayServiceInstance: WechatPayService | null = null;
 let pointsServiceInstance: PointsService | null = null;
 let membershipServiceInstance: MembershipService | null = null;
@@ -74,6 +76,17 @@ export const setFileStorageService = (fileStorage: FileStorageService) => {
 
 export const setOrderService = (orderService: OrderService) => {
   orderServiceInstance = orderService;
+};
+
+export const setStockService = (stockService: StockService) => {
+  stockServiceInstance = stockService;
+};
+
+export const getStockService = (): StockService => {
+  if (!stockServiceInstance) {
+    throw new Error('StockService 未注册（应在 main.ts 启动时通过 setStockService 注入）');
+  }
+  return stockServiceInstance;
 };
 
 export const setCopilotTaskService = (service: CopilotTaskService) => {

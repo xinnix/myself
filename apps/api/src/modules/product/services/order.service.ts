@@ -9,6 +9,7 @@ import { WechatService } from '../../wechat/wechat.service';
 import { CustomerProfileService } from '../../customer-profile/services/customer-profile.service';
 import { EventService } from '../../event/services/event.service';
 import { UserReminderService } from '../../service-desk/services/user-reminder.service';
+import { StockService } from '../../retail/services/stock.service';
 
 /** 待支付订单有效期（毫秒）；积分换购单建单时固化到 expireAt（gift.service 引用） */
 export const ORDER_EXPIRE_MS = 2 * 60 * 60 * 1000;
@@ -39,6 +40,7 @@ export class OrderService extends BaseService<'order'> {
     private readonly customerProfileService: CustomerProfileService,
     private readonly eventService: EventService,
     private readonly userReminder: UserReminderService,
+    private readonly stockService: StockService,
   ) {
     super(prisma, 'order');
   }
@@ -83,56 +85,163 @@ export class OrderService extends BaseService<'order'> {
   }
 
   /**
-   * 明细归一化：合并同商品（id 优先、slug 兜底解析后按 id 合并、数量累加）→
-   * clamp 数量 [1,99]、条数 [1,10] → 快照价格。
-   * requireActive=true 时校验 ACTIVE 且未删（小程序自主下单）；KF 逼单路径不校验（既有行为）。
+   * 明细归一化：以 (productId, skuId) 为合并键（同款不同色码各自成行），
+   * clamp 数量 [1,99]、SKU 行数 [1,10]，快照价格。
+   *
+   * 服装商品（存在非占位 SKU）必须显式给 skuId；存量非服装商品（只有占位 SKU）
+   * 继续按商品级下单，不跟踪库存。KF/POS 链路没有选码能力，M1 对服装商品直接拒绝，
+   * 绝不静默落到占位 SKU 扣减。
+   * requireActive=true 时校验商品 ACTIVE 且未删（小程序/收银台）；KF 逼单路径不校验（既有行为）。
    */
   private async resolveOrderLines(
-    inputs: { productId: string; quantity?: number }[],
+    inputs: { productId: string; skuId?: string; quantity?: number }[],
     opts: { requireActive: boolean },
   ): Promise<
-    { product: { id: string; name: string; slug: string; priceFen: number }; quantity: number }[]
+    {
+      product: { id: string; name: string; slug: string; priceFen: number };
+      sku: {
+        id: string;
+        skuCode: string;
+        color: string;
+        size: string;
+        priceFen: number | null;
+      } | null;
+      unitPriceFen: number;
+      quantity: number;
+    }[]
   > {
     if (!inputs.length) throw new Error('请选择商品');
 
-    // clamp 条数 + 数量，合并同商品（先按原始标识去重累加，累加总量再 clamp）
-    const merged = new Map<string, number>();
+    // 先按原始标识合并（skuId 优先；同款不同色码不合并）
+    const merged = new Map<string, { productId: string; skuId?: string; quantity: number }>();
     for (const item of inputs.slice(0, MAX_ORDER_ITEMS)) {
       const quantity = Math.min(MAX_ITEM_QUANTITY, Math.max(1, Math.trunc(item.quantity ?? 1)));
-      merged.set(item.productId, (merged.get(item.productId) ?? 0) + quantity);
-    }
-    for (const [key, total] of merged) {
-      merged.set(key, Math.min(MAX_ITEM_QUANTITY, total));
+      const key = item.skuId ? `sku:${item.skuId}` : `product:${item.productId}`;
+      const existing = merged.get(key);
+      if (existing) {
+        existing.quantity = Math.min(MAX_ITEM_QUANTITY, existing.quantity + quantity);
+      } else {
+        merged.set(key, { productId: item.productId, skuId: item.skuId, quantity });
+      }
     }
 
-    const keys = [...merged.keys()];
     // id 优先、slug 兜底（沿用 LLM 推荐链路传 slug 的既有语义）
+    const productKeys = [...new Set([...merged.values()].map((v) => v.productId))];
     const products = await this.prisma.product.findMany({
-      where: { OR: [{ id: { in: keys } }, { slug: { in: keys } }] },
+      where: { OR: [{ id: { in: productKeys } }, { slug: { in: productKeys } }] },
       select: { id: true, name: true, slug: true, priceFen: true, status: true, deletedAt: true },
     });
     const byId = new Map(products.map((p) => [p.id, p]));
     const bySlug = new Map(products.map((p) => [p.slug, p]));
+    const productIds = [...new Set(products.map((p) => p.id))];
+
+    const skuIds = [
+      ...new Set([...merged.values()].map((v) => v.skuId).filter(Boolean)),
+    ] as string[];
+    const skus = skuIds.length
+      ? await this.prisma.productSku.findMany({
+          where: { id: { in: skuIds } },
+          select: {
+            id: true,
+            productId: true,
+            skuCode: true,
+            color: true,
+            size: true,
+            priceFen: true,
+            status: true,
+            deletedAt: true,
+            isPlaceholder: true,
+          },
+        })
+      : [];
+    const skuById = new Map(skus.map((s) => [s.id, s]));
+
+    // 服装商品判定：存在未删除的非占位 SKU（不论上下架），必须选码
+    const realSkuRows = productIds.length
+      ? await this.prisma.productSku.findMany({
+          where: { productId: { in: productIds }, isPlaceholder: false, deletedAt: null },
+          select: { productId: true },
+        })
+      : [];
+    const hasRealSku = new Set(realSkuRows.map((s) => s.productId));
 
     const lines: {
       product: { id: string; name: string; slug: string; priceFen: number };
+      sku: {
+        id: string;
+        skuCode: string;
+        color: string;
+        size: string;
+        priceFen: number | null;
+      } | null;
+      unitPriceFen: number;
       quantity: number;
     }[] = [];
-    for (const [key, quantity] of merged) {
-      const product = byId.get(key) ?? bySlug.get(key);
+
+    for (const entry of merged.values()) {
+      const product = byId.get(entry.productId) ?? bySlug.get(entry.productId);
       if (!product) throw new Error('Product not found');
       if (opts.requireActive && (product.status !== 'ACTIVE' || product.deletedAt)) {
         throw new Error('Product not found or not active');
       }
-      const existing = lines.find((l) => l.product.id === product.id);
+
+      let sku: {
+        id: string;
+        skuCode: string;
+        color: string;
+        size: string;
+        priceFen: number | null;
+      } | null = null;
+      if (entry.skuId) {
+        const found = skuById.get(entry.skuId);
+        if (
+          !found ||
+          found.productId !== product.id ||
+          found.status !== 'ACTIVE' ||
+          found.deletedAt ||
+          found.isPlaceholder
+        ) {
+          throw new Error('商品规格不存在或已下架');
+        }
+        sku = found;
+      } else if (hasRealSku.has(product.id)) {
+        throw new Error('该商品有多个颜色/尺码，请选择规格后下单');
+      }
+
+      const unitPriceFen = sku?.priceFen ?? product.priceFen;
+      const lineKey = sku?.id ?? product.id;
+      const existing = lines.find((l) => (l.sku?.id ?? l.product.id) === lineKey);
       if (existing) {
-        existing.quantity = Math.min(MAX_ITEM_QUANTITY, existing.quantity + quantity);
+        existing.quantity = Math.min(MAX_ITEM_QUANTITY, existing.quantity + entry.quantity);
       } else {
-        lines.push({ product, quantity });
+        lines.push({ product, sku, unitPriceFen, quantity: entry.quantity });
       }
     }
     if (lines.length > MAX_ORDER_ITEMS) throw new Error(`商品种数最多 ${MAX_ORDER_ITEMS} 种`);
     return lines;
+  }
+
+  /** 订单明细落库形状：SKU id + 色码快照（SKU 后续改名/停用不影响历史单） */
+  private toOrderItemData(
+    orderId: string,
+    line: {
+      product: { id: string };
+      sku: { id: string; skuCode: string; color: string; size: string } | null;
+      unitPriceFen: number;
+      quantity: number;
+    },
+  ) {
+    return {
+      orderId,
+      productId: line.product.id,
+      skuId: line.sku?.id,
+      skuCodeSnapshot: line.sku?.skuCode,
+      skuColorSnapshot: line.sku?.color,
+      skuSizeSnapshot: line.sku?.size,
+      quantity: line.quantity,
+      unitPriceFen: line.unitPriceFen,
+      totalAmountFen: line.unitPriceFen * line.quantity,
+    };
   }
 
   /**
@@ -142,7 +251,7 @@ export class OrderService extends BaseService<'order'> {
   async createOrder(data: {
     contactId: string;
     productId?: string;
-    items?: { productId: string; quantity?: number }[];
+    items?: { productId: string; skuId?: string; quantity?: number }[];
     sessionId?: string;
     quantity?: number;
     metadata?: any;
@@ -165,8 +274,8 @@ export class OrderService extends BaseService<'order'> {
           productId: lines[0].product.id,
           sessionId: data.sessionId,
           quantity: totalQuantity,
-          unitPriceFen: lines[0].product.priceFen,
-          totalAmountFen: lines.reduce((sum, l) => sum + l.product.priceFen * l.quantity, 0),
+          unitPriceFen: lines[0].unitPriceFen,
+          totalAmountFen: lines.reduce((sum, l) => sum + l.unitPriceFen * l.quantity, 0),
           status: 'PENDING',
           expireAt: new Date(Date.now() + ORDER_EXPIRE_MS),
           metadata: data.metadata,
@@ -174,13 +283,7 @@ export class OrderService extends BaseService<'order'> {
         },
       });
       await tx.orderItem.createMany({
-        data: lines.map((l) => ({
-          orderId: order.id,
-          productId: l.product.id,
-          quantity: l.quantity,
-          unitPriceFen: l.product.priceFen,
-          totalAmountFen: l.product.priceFen * l.quantity,
-        })),
+        data: lines.map((l) => this.toOrderItemData(order.id, l)),
       });
     });
 
@@ -194,6 +297,7 @@ export class OrderService extends BaseService<'order'> {
             product: {
               select: { id: true, name: true, slug: true, coverImage: true, priceFen: true },
             },
+            sku: { select: { skuCode: true, color: true, size: true } },
           },
         },
       },
@@ -214,7 +318,7 @@ export class OrderService extends BaseService<'order'> {
     userId: string;
     productId?: string;
     quantity?: number;
-    items?: { productId: string; quantity?: number }[];
+    items?: { productId: string; skuId?: string; quantity?: number }[];
     addressId: string;
   }) {
     const inputs = data.items?.length
@@ -238,8 +342,8 @@ export class OrderService extends BaseService<'order'> {
           userId: data.userId,
           productId: lines[0].product.id,
           quantity: totalQuantity,
-          unitPriceFen: lines[0].product.priceFen,
-          totalAmountFen: lines.reduce((sum, l) => sum + l.product.priceFen * l.quantity, 0),
+          unitPriceFen: lines[0].unitPriceFen,
+          totalAmountFen: lines.reduce((sum, l) => sum + l.unitPriceFen * l.quantity, 0),
           status: 'PENDING',
           addressSnapshot: {
             receiver: address.receiver,
@@ -253,13 +357,21 @@ export class OrderService extends BaseService<'order'> {
         },
       });
       await tx.orderItem.createMany({
-        data: lines.map((l) => ({
-          orderId: order.id,
-          productId: l.product.id,
-          quantity: l.quantity,
-          unitPriceFen: l.product.priceFen,
-          totalAmountFen: l.product.priceFen * l.quantity,
-        })),
+        data: lines.map((l) => this.toOrderItemData(order.id, l)),
+      });
+
+      // D9：下单即扣总仓（同一事务，扣减失败整单回滚）
+      const warehouse = await this.stockService.getCentralWarehouse(tx);
+      if (warehouse.status !== 'ACTIVE') throw new Error('总仓已停用，暂时无法下单');
+      await this.stockService.reserveOrderStock(tx, {
+        orderId: order.id,
+        orderNo,
+        locationId: warehouse.id,
+        lines: lines
+          .filter((l) => l.sku !== null)
+          .map((l) => ({ skuId: l.sku!.id, quantity: l.quantity })),
+        operatorType: 'SYSTEM',
+        remark: '小程序下单占用',
       });
     });
 
@@ -272,6 +384,7 @@ export class OrderService extends BaseService<'order'> {
             product: {
               select: { id: true, name: true, slug: true, coverImage: true, priceFen: true },
             },
+            sku: { select: { skuCode: true, color: true, size: true } },
           },
         },
       },
@@ -291,16 +404,17 @@ export class OrderService extends BaseService<'order'> {
    */
   async createStoreOrder(data: {
     storeId: string;
-    items: { productId: string; quantity?: number }[];
+    items: { productId: string; skuId?: string; quantity?: number }[];
     createdById: string;
     remark?: string;
   }) {
     const store = await this.prisma.store.findFirst({
       where: { id: data.storeId, deletedAt: null },
-      select: { id: true, name: true, status: true },
+      select: { id: true, name: true, status: true, type: true },
     });
     if (!store) throw new Error('门店不存在');
     if (store.status !== 'ACTIVE') throw new Error('门店已停业，无法开单');
+    if (store.type !== 'SHOP') throw new Error('总仓不能作为门店开单');
 
     const lines = await this.resolveOrderLines(data.items, { requireActive: true });
     const orderNo = await this.orderNoService.generate();
@@ -315,8 +429,8 @@ export class OrderService extends BaseService<'order'> {
           // 冗余字段写首商品（旧消费方兜底）；quantity=总件数；金额权威 = Σ items
           productId: lines[0].product.id,
           quantity: totalQuantity,
-          unitPriceFen: lines[0].product.priceFen,
-          totalAmountFen: lines.reduce((sum, l) => sum + l.product.priceFen * l.quantity, 0),
+          unitPriceFen: lines[0].unitPriceFen,
+          totalAmountFen: lines.reduce((sum, l) => sum + l.unitPriceFen * l.quantity, 0),
           status: 'PENDING',
           expireAt: new Date(Date.now() + ORDER_EXPIRE_MS),
           metadata: data.remark ? { posRemark: data.remark } : undefined,
@@ -324,13 +438,7 @@ export class OrderService extends BaseService<'order'> {
         },
       });
       await tx.orderItem.createMany({
-        data: lines.map((l) => ({
-          orderId: order.id,
-          productId: l.product.id,
-          quantity: l.quantity,
-          unitPriceFen: l.product.priceFen,
-          totalAmountFen: l.product.priceFen * l.quantity,
-        })),
+        data: lines.map((l) => this.toOrderItemData(order.id, l)),
       });
     });
 
@@ -344,6 +452,7 @@ export class OrderService extends BaseService<'order'> {
             product: {
               select: { id: true, name: true, slug: true, coverImage: true, priceFen: true },
             },
+            sku: { select: { skuCode: true, color: true, size: true } },
           },
         },
       },
@@ -384,14 +493,24 @@ export class OrderService extends BaseService<'order'> {
         throw new Error(`Order status is ${order.status}, expected PENDING`);
       }
 
-      const updated = await tx.order.update({
-        where: { id: order.id },
+      // CAS：与超时关单竞争时只有一方能推进状态，避免「已回补库存的单被覆盖成 PAID」
+      const cas = await tx.order.updateMany({
+        where: { id: order.id, status: 'PENDING' },
         data: {
           status: 'PAID',
           paidAt: new Date(),
           paidTransactionId: transactionId,
         },
       });
+      if (cas.count === 0) {
+        const current = await tx.order.findUnique({ where: { id: order.id } });
+        if (current?.status === 'PAID') {
+          this.logger.log(`订单 ${orderNo} 已是 PAID，幂等跳过`);
+          return current;
+        }
+        throw new Error(`Order status is ${current?.status ?? 'UNKNOWN'}, expected PENDING`);
+      }
+      const updated = await tx.order.findUniqueOrThrow({ where: { id: order.id } });
 
       if (order.contactId) {
         await tx.contact.update({
@@ -884,6 +1003,9 @@ export class OrderService extends BaseService<'order'> {
         },
       });
 
+      // SKU 商品回补：只回补真实扣过库存的行（按原 SALE 流水），幂等键 (ORDER, orderId, RETURN, skuId)
+      await this.stockService.returnOrderStock(tx, order.id);
+
       if (order.refundAmountFen && order.contactId) {
         await tx.contact.update({
           where: { id: order.contactId },
@@ -999,8 +1121,9 @@ export class OrderService extends BaseService<'order'> {
 
   /**
    * 关闭超时未支付的普通 PENDING 单（payment 模块 OrderExpiryService 在确认微信侧未付后调用）。
-   * 与 cancelExpiredRedeemOrder 的差异：普通单（KF 建单/小程序下单/门店收银台单）无积分/库存预占，
-   * 关单只做状态 CAS + 事件打点；source 白名单防误关兑换类单。
+   * 与 cancelExpiredRedeemOrder 的差异：普通单没有积分补偿；小程序单已在下单时占用总仓库存，
+   * 关单 CAS 成功后按原 SALE 流水回补（幂等），KF/门店单无占用则 no-op。
+   * source 白名单防误关兑换类单。
    */
   async cancelExpiredOrder(orderId: string) {
     const result = await this.prisma.$transaction(async (tx) => {
@@ -1019,6 +1142,9 @@ export class OrderService extends BaseService<'order'> {
         },
       });
       if (closed.count === 0) return null;
+
+      // 只回补真实扣过库存的行（存量单/KF/门店单无 SALE 流水则 no-op）
+      await this.stockService.releaseOrderStock(tx, orderId);
 
       this.logger.log(`订单 ${order.orderNo}（${order.source}）超时未支付，已自动关单`);
       return order;

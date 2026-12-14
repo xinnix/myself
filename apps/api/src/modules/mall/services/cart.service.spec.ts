@@ -5,7 +5,13 @@ import { CartService } from './cart.service';
 /**
  * 构造带 mock 依赖的 CartService（prisma 手写 vi.fn() 对象，仿 mall.service.spec）。
  */
-function createCartService(opts?: { existing?: any; count?: number; product?: any }) {
+function createCartService(opts?: {
+  existing?: any;
+  count?: number;
+  product?: any;
+  realSku?: any;
+  explicitSku?: any;
+}) {
   const cartItem = {
     findMany: vi.fn(async () => []),
     findUnique: vi.fn(async () => opts?.existing ?? null),
@@ -21,8 +27,16 @@ function createCartService(opts?: { existing?: any; count?: number; product?: an
   const product = {
     findFirst: vi.fn(async () => (opts && 'product' in opts ? opts.product : { id: 'p1' })),
   };
-  const prisma: any = { cartItem, product };
-  return { service: new CartService(prisma), cartItem, product };
+  const productSku = {
+    // 显式 skuId 走第一条查询；无 skuId 时查是否存在真实 SKU
+    findFirst: vi.fn(async ({ where }: any) =>
+      where?.id ? (opts?.explicitSku ?? null) : (opts?.realSku ?? null),
+    ),
+    findUnique: vi.fn(async () => null),
+    upsert: vi.fn(async () => ({ id: 'sku-default' })),
+  };
+  const prisma: any = { cartItem, product, productSku };
+  return { service: new CartService(prisma), cartItem, product, productSku };
 }
 
 describe('CartService', () => {
@@ -32,7 +46,24 @@ describe('CartService', () => {
     await service.add('u1', { productId: 'p1', quantity: 2 });
 
     expect(cartItem.create).toHaveBeenCalledWith({
-      data: { userId: 'u1', productId: 'p1', quantity: 2 },
+      data: { userId: 'u1', productId: 'p1', skuId: 'sku-default', quantity: 2 },
+    });
+  });
+
+  it('add：有真实 SKU 的商品未选规格 → 拒绝', async () => {
+    const { service, productSku } = createCartService({ realSku: { id: 'sku-real' } });
+
+    await expect(service.add('u1', { productId: 'p1' })).rejects.toThrow('请选择规格');
+    expect(productSku.upsert).not.toHaveBeenCalled();
+  });
+
+  it('add：显式 skuId 透传到购物车行', async () => {
+    const { service, cartItem } = createCartService({ explicitSku: { id: 'sku-real' } });
+
+    await service.add('u1', { productId: 'p1', skuId: 'sku-real', quantity: 1 });
+
+    expect(cartItem.create).toHaveBeenCalledWith({
+      data: { userId: 'u1', productId: 'p1', skuId: 'sku-real', quantity: 1 },
     });
   });
 

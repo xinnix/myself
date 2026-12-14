@@ -2,13 +2,16 @@ import { Controller, Get, NotFoundException, Param, UseGuards } from '@nestjs/co
 import { PrismaService } from '../../../prisma/prisma.service';
 import { CurrentUser } from '../../auth/decorators/decorators';
 import { OptionalUserJwtAuthGuard } from '../../assistant/guards/optional-user-jwt.guard';
+import { StockService } from '../../retail/services/stock.service';
 import { RecommendationService } from '../services/recommendation.service';
+import { findPublicProductBySlug } from '../services/public-product';
 
 @Controller('products')
 export class ProductController {
   constructor(
     private readonly prisma: PrismaService,
     private readonly recommendationService: RecommendationService,
+    private readonly stockService: StockService,
   ) {}
 
   @Get('active')
@@ -45,9 +48,7 @@ export class ProductController {
 
   @Get(':slug')
   async getBySlug(@Param('slug') slug: string) {
-    const product = await this.prisma.product.findUnique({
-      where: { slug, deletedAt: null },
-    });
+    const product = await findPublicProductBySlug(this.prisma, this.stockService, slug);
     if (!product) throw new NotFoundException('Product not found');
     return { data: product };
   }

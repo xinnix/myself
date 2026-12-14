@@ -2,6 +2,18 @@ import { describe, expect, it, vi, beforeEach } from 'vitest';
 import { OrderService } from './order.service';
 import { OrderNoService } from '../../../common/order-no.service';
 
+/** 库存服务 mock：M1 订单测试只关心调用与事务边界，库存算法由 stock.service.spec 覆盖 */
+function createStockMock() {
+  return {
+    getCentralWarehouse: vi.fn(async () => ({ id: 'wh-central', name: '总仓', status: 'ACTIVE' })),
+    getCentralWarehouseId: vi.fn(async () => 'wh-central'),
+    reserveOrderStock: vi.fn(async () => undefined),
+    releaseOrderStock: vi.fn(async () => undefined),
+    returnOrderStock: vi.fn(async () => undefined),
+    applyMovement: vi.fn(async () => null),
+  } as any;
+}
+
 /**
  * 构造带 mock 依赖的 OrderService。
  * pointsService.earnForOrder 默认 mock（发分编排详见 points.service.spec）。
@@ -13,6 +25,7 @@ function createOrderService(findUniqueImpl?: (args: any) => Promise<any>, tx?: a
   };
   const prisma: any = {
     order,
+    productSku: { findMany: vi.fn(async () => []), findUnique: vi.fn(async () => null) },
     $transaction: vi.fn(async (fn: any) => fn(tx ?? { order })),
   };
   const orderNoService = new OrderNoService(prisma as any);
@@ -33,6 +46,7 @@ function createOrderService(findUniqueImpl?: (args: any) => Promise<any>, tx?: a
     } as any,
     { emit: vi.fn(async () => null) } as any,
     null as any, // userReminder
+    createStockMock(),
   );
   return {
     service,
@@ -105,6 +119,7 @@ describe('OrderService.markPaidByOrderNo', () => {
       } as any,
       { emit: vi.fn(async () => null) } as any,
       null as any, // userReminder
+      createStockMock(),
     );
 
     const result = await service.markPaidByOrderNo('WS20260908AAAAAA', 'tx123');
@@ -129,7 +144,8 @@ describe('OrderService.markPaidByOrderNo', () => {
     const tx = {
       order: {
         findUnique: vi.fn(async () => pendingOrder),
-        update: vi.fn(async () => updated),
+        updateMany: vi.fn(async () => ({ count: 1 })),
+        findUniqueOrThrow: vi.fn(async () => updated),
       },
       contact: { update: vi.fn() },
       conversationSession: { update: vi.fn() },
@@ -139,9 +155,9 @@ describe('OrderService.markPaidByOrderNo', () => {
     const result = await service.markPaidByOrderNo('WS20260908BBBBBB', 'tx456');
 
     expect(result.status).toBe('PAID');
-    expect(tx.order.update).toHaveBeenCalledWith(
+    expect(tx.order.updateMany).toHaveBeenCalledWith(
       expect.objectContaining({
-        where: { id: 'o1' },
+        where: { id: 'o1', status: 'PENDING' },
         data: expect.objectContaining({ status: 'PAID', paidTransactionId: 'tx456' }),
       }),
     );
@@ -177,7 +193,8 @@ describe('OrderService.markPaidByOrderNo', () => {
     const tx = {
       order: {
         findUnique: vi.fn(async () => redeemOrder),
-        update: vi.fn(async () => ({ ...redeemOrder, status: 'PAID' })),
+        updateMany: vi.fn(async () => ({ count: 1 })),
+        findUniqueOrThrow: vi.fn(async () => ({ ...redeemOrder, status: 'PAID' })),
       },
       contact: { update: vi.fn() },
       conversationSession: { update: vi.fn() },
@@ -194,6 +211,7 @@ describe('OrderService.markPaidByOrderNo', () => {
       } as any,
       { emit: vi.fn(async () => null) } as any,
       null as any, // userReminder
+      createStockMock(),
     );
 
     await service.markPaidByOrderNo('WS20260909EEEEEE', 'tx000');
@@ -214,7 +232,8 @@ describe('OrderService.markPaidByOrderNo', () => {
     const tx = {
       order: {
         findUnique: vi.fn(async () => pendingOrder),
-        update: vi.fn(async () => ({ ...pendingOrder, status: 'PAID' })),
+        updateMany: vi.fn(async () => ({ count: 1 })),
+        findUniqueOrThrow: vi.fn(async () => ({ ...pendingOrder, status: 'PAID' })),
       },
       contact: { update: vi.fn() },
       conversationSession: { update: vi.fn() },
@@ -276,6 +295,7 @@ describe('OrderService.shipOrder', () => {
       } as any,
       { emit: emitSpy } as any,
       null as any, // userReminder
+      createStockMock(),
     );
     return { service, emitSpy };
   }
@@ -532,6 +552,7 @@ describe('OrderService.confirmReceipt', () => {
       } as any,
       { emit: vi.fn(async () => null) } as any,
       null as any, // userReminder
+      createStockMock(),
     );
     return { service, wechatService };
   }
@@ -620,6 +641,7 @@ describe('OrderService.createOrder / createMiniappOrder 多商品合单', () => 
     };
     const prisma: any = {
       product: { findMany: vi.fn(async () => PRODUCTS) },
+      productSku: { findMany: vi.fn(async () => []) },
       address: {
         findFirst: vi.fn(async () => ({ id: 'addr1', receiver: '张三', phone: '13812345678' })),
       },
@@ -651,6 +673,7 @@ describe('OrderService.createOrder / createMiniappOrder 多商品合单', () => 
       { scheduleUpdate: vi.fn() } as any,
       { emit: vi.fn(async () => null) } as any,
       null as any, // userReminder
+      createStockMock(),
     );
   }
 
@@ -782,6 +805,7 @@ describe('OrderService.createOrder / createMiniappOrder 多商品合单', () => 
       { scheduleUpdate: vi.fn() } as any,
       { emit: emitSpy } as any,
       null as any, // userReminder
+      createStockMock(),
     );
 
     await service.shipOrder('o1', {
@@ -826,6 +850,7 @@ describe('OrderService 积分换购编排', () => {
       const order = { findUnique: vi.fn(), update: vi.fn(), updateMany: vi.fn() };
       const prisma: any = {
         order,
+        productSku: { findMany: vi.fn(async () => []) },
         $transaction: vi.fn(async (fn: any) => fn(tx)),
       };
       const svc = new OrderService(
@@ -840,6 +865,7 @@ describe('OrderService 积分换购编排', () => {
         { scheduleUpdate: vi.fn() } as any,
         eventService as any,
         null as any, // userReminder
+        createStockMock(),
       );
       return { service: svc, prisma };
     })();
@@ -1022,19 +1048,24 @@ describe('OrderService.createStoreOrder / confirmDelivery 门店单', () => {
     },
   ];
 
-  function createPosPrisma(store?: { id?: string; name?: string; status: string } | null) {
+  function createPosPrisma(
+    store?: { id?: string; name?: string; status: string; type?: string } | null,
+  ) {
     const tx = {
       order: { create: vi.fn(async ({ data }: any) => ({ id: 'o-pos', ...data })) },
       orderItem: { createMany: vi.fn(async () => ({ count: 1 })) },
     };
     const prisma: any = {
       store: {
-        findFirst: vi.fn(async () => store ?? { id: 'st1', name: '滨江店', status: 'ACTIVE' }),
+        findFirst: vi.fn(
+          async () => store ?? { id: 'st1', name: '滨江店', status: 'ACTIVE', type: 'SHOP' },
+        ),
       },
       product: {
         findMany: vi.fn(async () => PRODUCTS),
         findUnique: vi.fn(async () => ({ name: '水光精华' })),
       },
+      productSku: { findMany: vi.fn(async () => []) },
       order: {
         findUnique: vi.fn(async ({ where }: any) => ({
           id: 'o-pos',
@@ -1064,6 +1095,7 @@ describe('OrderService.createStoreOrder / confirmDelivery 门店单', () => {
       { scheduleUpdate: vi.fn() } as any,
       { emit: vi.fn(async () => null) } as any,
       overrides?.userReminder ?? ({ deriveCompleted: vi.fn(async () => null) } as any),
+      createStockMock(),
     );
   }
 
@@ -1115,7 +1147,12 @@ describe('OrderService.createStoreOrder / confirmDelivery 门店单', () => {
   });
 
   it('停业门店拒绝开单', async () => {
-    const { prisma } = createPosPrisma({ id: 'st1', name: '滨江店', status: 'INACTIVE' });
+    const { prisma } = createPosPrisma({
+      id: 'st1',
+      name: '滨江店',
+      status: 'INACTIVE',
+      type: 'SHOP',
+    });
     const service = createPosService(prisma);
 
     await expect(
@@ -1267,6 +1304,7 @@ describe('OrderService.verifyRedeemOrder 0 元兑换单核销', () => {
       { scheduleUpdate: vi.fn() } as any,
       { emit: vi.fn(async () => null) } as any,
       userReminder as any,
+      createStockMock(),
     );
     return { service, userReminder };
   }

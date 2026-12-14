@@ -7,6 +7,7 @@ import { ProductController } from './rest/product.controller';
 import { PointsModule } from '../points/module';
 import { WechatModule } from '../wechat/wechat.module';
 import { CustomerProfileModule } from '../customer-profile/customer-profile.module';
+import { RetailModule } from '../retail/module';
 
 @Module({
   imports: [
@@ -14,6 +15,7 @@ import { CustomerProfileModule } from '../customer-profile/customer-profile.modu
     PointsModule, // OrderService 支付发分钩子依赖 PointsService
     WechatModule, // OrderService 发货上报微信依赖 WechatService
     CustomerProfileModule, // OrderService 支付钩子触发客户画像更新
+    RetailModule, // OrderService 下单扣减/关单回补依赖 StockService
   ],
   controllers: [ProductController],
   providers: [ProductService, OrderService, RecommendationService],

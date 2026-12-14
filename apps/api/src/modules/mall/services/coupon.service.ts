@@ -55,6 +55,19 @@ export class CouponService {
       throw new BadRequestException('兑换卡对应的商品已下架，请联系客服');
     }
 
+    // M1 闸门：兑换卡直建订单不经过选码与库存扣减，服装商品（有真实 SKU）暂不支持核销
+    const realSku = await this.prisma.productSku.findFirst({
+      where: {
+        productId: coupon.template.productId,
+        isPlaceholder: false,
+        deletedAt: null,
+      },
+      select: { id: true },
+    });
+    if (realSku) {
+      throw new BadRequestException('该商品需要选择颜色/尺码，暂不支持兑换卡核销，请联系客服');
+    }
+
     const now = new Date();
     const orderNo = await this.orderNoService.generate();
 

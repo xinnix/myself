@@ -150,6 +150,7 @@ export class MallService {
               product: {
                 select: { id: true, name: true, slug: true, coverImage: true, priceFen: true },
               },
+              sku: { select: { skuCode: true, color: true, size: true } },
             },
           },
         },

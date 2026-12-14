@@ -1,8 +1,9 @@
 import { z } from 'zod';
 import { CreateProductSchema, UpdateProductSchema } from '@myself/shared';
 import { createCrudRouterWithCustom } from '../../../trpc/trpc.helper';
-import { permissionProcedure, publicProcedure } from '../../../trpc/trpc';
+import { permissionProcedure, publicProcedure, getStockService } from '../../../trpc/trpc';
 import { NotFoundBusinessException, ConflictException, ErrorCodes } from '../../../core/exceptions';
+import { findPublicProductBySlug } from '../services/public-product';
 
 const productGetManySchema = z
   .object({
@@ -48,6 +49,7 @@ export const productRouter = createCrudRouterWithCustom(
           where.OR = [
             { name: { contains: searchTerm, mode: 'insensitive' } },
             { slug: { contains: searchTerm, mode: 'insensitive' } },
+            { styleNo: { contains: searchTerm, mode: 'insensitive' } },
           ];
         }
 
@@ -178,9 +180,7 @@ export const productRouter = createCrudRouterWithCustom(
     getBySlug: publicProcedure
       .input(z.object({ slug: z.string() }))
       .query(async ({ ctx, input }) => {
-        const product = await ctx.prisma.product.findUnique({
-          where: { slug: input.slug, deletedAt: null },
-        });
+        const product = await findPublicProductBySlug(ctx.prisma, getStockService(), input.slug);
         if (!product)
           throw new NotFoundBusinessException('Product', input.slug, ErrorCodes.PRODUCT_NOT_FOUND);
         return product;

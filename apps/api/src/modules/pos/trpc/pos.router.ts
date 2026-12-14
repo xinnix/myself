@@ -86,7 +86,12 @@ export const posRouter = router({
           include: {
             store: { select: { id: true, name: true } },
             user: { select: { id: true, nickname: true, username: true } },
-            items: { include: { product: { select: { id: true, name: true } } } },
+            items: {
+              include: {
+                product: { select: { id: true, name: true } },
+                sku: { select: { skuCode: true, color: true, size: true } },
+              },
+            },
           },
         }),
         ctx.prisma.order.count({ where }),

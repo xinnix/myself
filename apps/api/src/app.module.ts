@@ -22,6 +22,7 @@ import { SystemModule } from './modules/system/module';
 import { KnowledgeModule } from './modules/knowledge/module';
 import { CouponModule } from './modules/coupon/module';
 import { ProductModule } from './modules/product/module';
+import { RetailModule } from './modules/retail/module';
 import { MallModule } from './modules/mall/module';
 import { ExternalOrderModule } from './modules/external-order/module';
 import { ArticleModule } from './modules/article/module';
@@ -99,6 +100,7 @@ import { EventModule } from './modules/event/module';
     AgentRuntimeModule,
     CouponModule,
     ProductModule,
+    RetailModule,
     MallModule,
     ExternalOrderModule,
     ArticleModule,
