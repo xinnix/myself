@@ -11,5 +11,7 @@ export default defineConfig({
   },
   datasource: {
     url: process.env['DATABASE_URL'],
+    // 仅 `prisma migrate diff --from-migrations` 需要（生成迁移时重放历史迁移）
+    shadowDatabaseUrl: process.env['SHADOW_DATABASE_URL'],
   },
 });

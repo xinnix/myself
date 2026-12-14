@@ -259,6 +259,22 @@ async function main() {
       },
     }),
 
+    // Inventory 库存（M1：余额/流水只读 + 期初导入）
+    ...['read', 'import'].map((action) =>
+      prisma.permission.upsert({
+        where: { resource_action: { resource: 'inventory', action } },
+        update: {},
+        create: {
+          resource: 'inventory',
+          action,
+          description: {
+            read: '查看库存余额与流水',
+            import: '期初导入库存',
+          }[action],
+        },
+      }),
+    ),
+
     // 看板（经营看板 = 老板看结果；运营看板 = 运营看效率，含 LLM 成本）
     prisma.permission.upsert({
       where: { resource_action: { resource: 'insight', action: 'read' } },

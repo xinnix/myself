@@ -499,6 +499,9 @@ export const CreateProductSchema = z.object({
   coverImage: z.string().optional(),
   images: z.array(z.string()).optional().default([]),
   category: z.string().optional(),
+  styleNo: z.string().max(64).optional(), // 款号：补货命中
+  season: z.string().max(32).optional(),
+  costFen: z.number().int().min(0).optional(),
   priceFen: z.number().int().positive('价格必须为正整数'),
   originalPriceFen: z.number().int().positive().optional(),
   billingCycle: BillingCycleSchema.optional().default('ONE_TIME'),
@@ -516,6 +519,9 @@ export const UpdateProductSchema = z.object({
   coverImage: z.string().nullable().optional(),
   images: z.array(z.string()).optional(),
   category: z.string().nullable().optional(),
+  styleNo: z.string().max(64).nullable().optional(),
+  season: z.string().max(32).nullable().optional(),
+  costFen: z.number().int().min(0).nullable().optional(),
   priceFen: z.number().int().positive().optional(),
   originalPriceFen: z.number().int().positive().nullable().optional(),
   billingCycle: BillingCycleSchema.optional(),
@@ -524,6 +530,63 @@ export const UpdateProductSchema = z.object({
   status: ProductStatusSchema.optional(),
   sort: z.number().int().optional(),
 });
+
+// ============================================
+// Product SKU Schemas（服装线：款下的色码）
+// ============================================
+
+export const ProductSkuStatusSchema = z.enum(['ACTIVE', 'INACTIVE']);
+export type ProductSkuStatus = z.infer<typeof ProductSkuStatusSchema>;
+
+/** 库存流水类型（对齐 schema.prisma enum StockMovementType） */
+export const StockMovementTypeSchema = z.enum([
+  'PURCHASE_IN',
+  'TRANSFER_OUT',
+  'TRANSFER_IN',
+  'SALE',
+  'SALE_RELEASE',
+  'RETURN',
+  'ADJUST',
+]);
+export type StockMovementType = z.infer<typeof StockMovementTypeSchema>;
+
+/** 库存来源单据（对齐 schema.prisma enum StockSourceType） */
+export const StockSourceTypeSchema = z.enum([
+  'ORDER',
+  'TRANSFER',
+  'STOCKTAKE',
+  'IMPORT',
+  'PURCHASE',
+]);
+export type StockSourceType = z.infer<typeof StockSourceTypeSchema>;
+
+export const CreateProductSkuSchema = z.object({
+  productId: z.string().min(1, '商品不能为空'),
+  skuCode: z.string().min(1, '吊牌码不能为空').max(64),
+  color: z.string().min(1, '颜色不能为空').max(32),
+  size: z.string().min(1, '尺码不能为空').max(32),
+  barcode: z.string().max(64).optional(),
+  costFen: z.number().int().min(0).optional().default(0),
+  priceFen: z.number().int().positive().nullable().optional(),
+  status: ProductSkuStatusSchema.optional().default('ACTIVE'),
+  sort: z.number().int().optional().default(0),
+});
+
+export const UpdateProductSkuSchema = CreateProductSkuSchema.omit({ productId: true }).partial();
+
+/** 期初导入行（CSV/XLSX 一行；金额单位为元，服务层转分） */
+export const StockImportRowSchema = z.object({
+  styleNo: z.string().min(1, '款号不能为空'),
+  name: z.string().min(1, '品名不能为空'),
+  color: z.string().min(1, '颜色不能为空'),
+  size: z.string().min(1, '尺码不能为空'),
+  skuCode: z.string().min(1, '吊牌码不能为空'),
+  barcode: z.string().optional(),
+  costFen: z.number().int().min(0).optional().default(0),
+  priceFen: z.number().int().positive().optional(),
+  quantity: z.number().int().min(0, '数量不能为负'),
+});
+export type StockImportRow = z.infer<typeof StockImportRowSchema>;
 
 // ============================================
 // Article Schemas（资讯内容）
@@ -618,6 +681,7 @@ export const REVENUE_ORDER_SOURCES = ['KF_SESSION', 'MINIAPP', 'ADMIN_MANUAL', '
 /** 订单商品明细入参（多商品合单；KF 打包建单 / 小程序购物车结算共用） */
 export const OrderItemInputSchema = z.object({
   productId: z.string().min(1, '产品不能为空'),
+  skuId: z.string().min(1).optional(), // 服装商品必填；存量无 SKU 商品可空
   quantity: z.number().int().min(1).max(99).optional().default(1),
 });
 export type OrderItemInput = z.infer<typeof OrderItemInputSchema>;
@@ -682,6 +746,7 @@ export const UpdateAddressSchema = CreateAddressSchema.partial().extend({
 
 export const CartAddSchema = z.object({
   productId: z.string().min(1, '产品不能为空'),
+  skuId: z.string().min(1).optional(), // 多规格商品必填；服务端校验归属与可售
   quantity: z.number().int().min(1).max(99).optional().default(1),
 });
 

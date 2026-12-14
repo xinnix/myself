@@ -112,6 +112,18 @@ export const ADMIN_NAV: AdminNavEntry[] = [
       { key: '/orders', label: '订单管理', icon: 'FileTextOutlined', permission: 'order:read' },
       { key: '/products', label: '商品管理', icon: 'ShoppingOutlined', permission: 'product:read' },
       {
+        key: '/inventory',
+        label: '库存管理',
+        icon: 'DatabaseOutlined',
+        permission: 'inventory:read',
+      },
+      {
+        key: '/inventory/movements',
+        label: '库存流水',
+        icon: 'HistoryOutlined',
+        permission: 'inventory:read',
+      },
+      {
         key: '/external-orders',
         label: '公域订单',
         icon: 'FileTextOutlined',
@@ -533,6 +545,14 @@ export const GRANT_GROUPS: GrantGroupDef[] = [
         ],
       },
       { resource: 'product', label: '商品', actions: CRUD() },
+      {
+        resource: 'inventory',
+        label: '库存',
+        actions: [
+          { action: 'read', label: '查看余额 / 流水' },
+          { action: 'import', label: '期初导入' },
+        ],
+      },
       {
         resource: 'externalOrder',
         label: '公域订单',

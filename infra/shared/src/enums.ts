@@ -139,19 +139,13 @@ export type GiftStatus = z.infer<typeof GiftStatusEnum>;
 export const ArticleStatusEnum = z.enum(['DRAFT', 'PUBLISHED', 'OFFLINE']);
 export type ArticleStatus = z.infer<typeof ArticleStatusEnum>;
 
-// 评论作者类型（schema.prisma ArticleCommentAuthorType 同名）：顾客/官方回复（myself 无员工域）
-export const ArticleCommentAuthorTypeEnum = z.enum(['USER', 'ADMIN_OFFICIAL']);
-export type ArticleCommentAuthorType = z.infer<typeof ArticleCommentAuthorTypeEnum>;
-
-// 评论状态：先发后审——VISIBLE 即显，HIDDEN = admin 下架（全端不可见）
-export const ArticleCommentStatusEnum = z.enum(['VISIBLE', 'HIDDEN']);
-export type ArticleCommentStatus = z.infer<typeof ArticleCommentStatusEnum>;
-
-// 点赞身份（schema.prisma ArticleCommentIdentityType 同名）：现仅顾客会话
-export const ArticleCommentIdentityTypeEnum = z.enum(['USER']);
-export type ArticleCommentIdentityType = z.infer<typeof ArticleCommentIdentityTypeEnum>;
-
-export const CopilotTaskTypeEnum = z.enum(['REPURCHASE', 'FOLLOW_UP', 'ESCALATION']);
+export const CopilotTaskTypeEnum = z.enum([
+  'REPURCHASE',
+  'FOLLOW_UP',
+  'ESCALATION',
+  'AFTERSALE_FOLLOW_UP',
+  'WELCOME_FOLLOW_UP',
+]);
 export type CopilotTaskType = z.infer<typeof CopilotTaskTypeEnum>;
 
 export const CopilotTaskSourceTypeEnum = z.enum([
@@ -159,10 +153,11 @@ export const CopilotTaskSourceTypeEnum = z.enum([
   'ADMIN_MANUAL',
   'KF_ESCALATION',
   'AGENT_TRIGGER',
+  'EVENT',
 ]);
 export type CopilotTaskSourceType = z.infer<typeof CopilotTaskSourceTypeEnum>;
 
-export const CopilotTaskStatusEnum = z.enum(['PENDING', 'DONE', 'DISMISSED', 'EXPIRED']);
+export const CopilotTaskStatusEnum = z.enum(['PENDING', 'DONE', 'DISMISSED', 'EXPIRED', 'CLOSED']);
 export type CopilotTaskStatus = z.infer<typeof CopilotTaskStatusEnum>;
 
 export const MomentDraftStatusEnum = z.enum([
@@ -279,3 +274,32 @@ export const UserServiceReminderTypeEnum = z.enum([
   'ADVISOR_ACTION',
 ]);
 export type UserServiceReminderType = z.infer<typeof UserServiceReminderTypeEnum>;
+
+export const ArticleCommentAuthorTypeEnum = z.enum(['USER', 'ADMIN_OFFICIAL']);
+export type ArticleCommentAuthorType = z.infer<typeof ArticleCommentAuthorTypeEnum>;
+
+export const ArticleCommentStatusEnum = z.enum(['VISIBLE', 'HIDDEN']);
+export type ArticleCommentStatus = z.infer<typeof ArticleCommentStatusEnum>;
+
+export const ArticleCommentIdentityTypeEnum = z.enum(['USER']);
+export type ArticleCommentIdentityType = z.infer<typeof ArticleCommentIdentityTypeEnum>;
+
+export const StoreTypeEnum = z.enum(['WAREHOUSE', 'SHOP']);
+export type StoreType = z.infer<typeof StoreTypeEnum>;
+
+export const ProductSkuStatusEnum = z.enum(['ACTIVE', 'INACTIVE']);
+export type ProductSkuStatus = z.infer<typeof ProductSkuStatusEnum>;
+
+export const StockMovementTypeEnum = z.enum([
+  'PURCHASE_IN',
+  'TRANSFER_OUT',
+  'TRANSFER_IN',
+  'SALE',
+  'SALE_RELEASE',
+  'RETURN',
+  'ADJUST',
+]);
+export type StockMovementType = z.infer<typeof StockMovementTypeEnum>;
+
+export const StockSourceTypeEnum = z.enum(['ORDER', 'TRANSFER', 'STOCKTAKE', 'IMPORT', 'PURCHASE']);
+export type StockSourceType = z.infer<typeof StockSourceTypeEnum>;
