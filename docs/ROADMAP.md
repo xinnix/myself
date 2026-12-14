@@ -1,3 +1,9 @@
+# 服装线（MYSELF）路线图与进度
+
+> **本仓已从如故 `weSale@2c5d7bf` 分叉（2026-12-14）**，包作用域 `@myself`。以下如故 Remo 的路线与历史保留作上游基线；服装线的方案、决策与实施计划见 `docs/apparel/`，进度见文末「服装线进度」。如故 M1–M6 里程碑编号与本线无关。
+
+---
+
 # 如故 Remo（repo: weSale）转型计划与进度
 
 > 最后更新：2026-12-10。本文档是项目路线图与进度台账。当前方向：**B2B 商家工具 · 人机协同形态**（微信客服 AI 全自动接待 + 企微侧边栏 AI Copilot + 会员积分留存 + landing 获客线），2026-09-08 由「全自动销售」修订而来，决策依据见文末附注，产品定义见 `docs/product/prd.md`（PRD v2.1，SSOT），**方向蓝图见 `docs/product/vision.md`（AI 原生私域终态 + 防走偏红线，新需求先过红线检查）**，MVP 落地剧本见 `docs/product/mvp.md`，演示蓝本已归档（`docs/archive/demo-blueprint.md`）。
@@ -838,3 +844,20 @@ admin 信息架构调整，零 schema 变更、零 DB 迁移、页面路由与�
 - 枚举规范以 `infra/database/CLAUDE.md` 为准（**Prisma enum + `/enum-sync`**），根 CLAUDE.md 的"无 enum"描述已过时
 - 已知遗留：miniapp vite 7/5 双版本类型冲突（type-check 报 excessive stack depth）——Phase 1 依赖治理时统一
 - 商家部署约束：`WX_PAY_APP_ID` 必须等于小程序 appid；`MINIAPP_APPID` 供企微发卡片使用
+
+---
+
+# 服装线进度
+
+方案与决策：`docs/apparel/assessment.md`；实施计划：`docs/apparel/implementation-plan.md`。里程碑编号（M0–M5）是本线自己的体系。
+
+| 期 | 状态 | 已完成 | 待办 |
+| --- | --- | --- | --- |
+| M0 立线 | 🟡 技术部分完成 | fork `weSale@2c5d7bf`；换装 `@myself`；移除 landing 线；README/CLAUDE/AGENTS 章程；基线 `pnpm type-check` 绿；方案与概念演示入库 | 摸底 Q1–Q9；spike S1–S6；品牌名/仓库名/包作用域最终确认；真实小程序与支付配置 |
+| M1 商品与库存地基 | 🟡 设计中 | 数据模型与接线设计评审 | ProductSku、库存余额与流水、期初导入、商城选色码、线上单扣减/回补 |
+| M2 采购闭环 | ⏳ 等摸底 | — | 拍单识别、校对、验货、定价、价签、上架 |
+| M3 调拨与门店销售 | ⏳ 等摸底 | — | 发货、收货、扫码开单、业绩、退换货 |
+| M4 连接 | ⏳ 等摸底 | — | 支付即连接、顾问指向卖方、试穿反馈、回访任务 |
+| M5 复购经营 | ⏳ 等摸底 | — | 到货提醒、新品、换季、召回、看板 |
+
+**M1 验收**（assessment.md §10）：导入后任取十个 SKU，余额等于实点；线上单支付后总仓减一；多规格商品必须选码才能加购。
