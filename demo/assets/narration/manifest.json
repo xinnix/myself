@@ -1,0 +1,314 @@
+{
+ "buy-today": {
+  "hash": "ebbcda54fe2da5872e97a4e08049d99b9e206a39",
+  "bytes": 458924,
+  "at": "2026-12-13T13:58:18.510Z",
+  "take": {
+   "f0": 228.6,
+   "rate": 4.68,
+   "pause": 0.108,
+   "score": 0.61
+  },
+  "seconds": 28.725,
+  "tempo": 0.9615384615384616
+ },
+ "buy-shoot": {
+  "hash": "ab806505ec0e0e2e20c9488a15a000440e20f488",
+  "bytes": 194348,
+  "at": "2026-12-13T13:59:24.174Z",
+  "take": {
+   "f0": 224.3,
+   "rate": 4.24,
+   "pause": 0.123,
+   "score": 1.46
+  },
+  "seconds": 12.927,
+  "tempo": 1.0613207547169812
+ },
+ "buy-review": {
+  "hash": "434b8c562bdd8a4b7d5e182bf0a54d7cf9dae6fb",
+  "bytes": 413612,
+  "at": "2026-12-13T14:01:07.125Z",
+  "take": {
+   "f0": 220.2,
+   "rate": 4.51,
+   "pause": 0.073,
+   "score": 1.76
+  },
+  "seconds": 25.76,
+  "tempo": 1
+ },
+ "buy-photos": {
+  "hash": "20c68c11c81e8a667ed2dd07e62e02e5155b7080",
+  "bytes": 301100,
+  "at": "2026-12-13T14:02:28.742Z",
+  "take": {
+   "f0": 230.8,
+   "rate": 4.78,
+   "pause": 0.094,
+   "score": 1.33
+  },
+  "seconds": 18.748,
+  "tempo": 0.9414225941422594
+ },
+ "buy-submit": {
+  "hash": "de8563ae30827d0aa44c504a289a27e67e892f70",
+  "bytes": 261548,
+  "at": "2026-12-13T14:03:43.619Z",
+  "take": {
+   "f0": 224.3,
+   "rate": 4.34,
+   "pause": 0.124,
+   "score": 1.24
+  },
+  "seconds": 18.768,
+  "tempo": 1.0368663594470047
+ },
+ "wh-inbox": {
+  "hash": "c5c5341b778916d061b6f1c46dfa8c4ac1f88a19",
+  "bytes": 215468,
+  "at": "2026-12-13T14:04:47.811Z",
+  "take": {
+   "f0": 224.3,
+   "rate": 4.57,
+   "pause": 0.158,
+   "score": 1.47
+  },
+  "seconds": 14.28,
+  "tempo": 1
+ },
+ "wh-check": {
+  "hash": "0d8fbfd83059f51d382d99e9d06275417a16afdc",
+  "bytes": 271916,
+  "at": "2026-12-13T14:06:00.967Z",
+  "take": {
+   "f0": 233,
+   "rate": 4.46,
+   "pause": 0.105,
+   "score": 1.28
+  },
+  "seconds": 17.14,
+  "tempo": 1
+ },
+ "wh-done": {
+  "hash": "63d44e3aba89e6921aded60a4e51ee9540002af2",
+  "bytes": 330284,
+  "at": "2026-12-13T14:07:28.056Z",
+  "take": {
+   "f0": 228.6,
+   "rate": 4.04,
+   "pause": 0.136,
+   "score": 1.43
+  },
+  "seconds": 21.2,
+  "tempo": 1.1
+ },
+ "hq-price": {
+  "hash": "48c26dfe61652f32c6da4a3474634fa118f8d4f4",
+  "bytes": 230060,
+  "at": "2026-12-13T14:08:27.641Z",
+  "take": {
+   "f0": 203.4,
+   "rate": 4.68,
+   "pause": 0.085,
+   "score": 3.26
+  },
+  "seconds": 14.3,
+  "tempo": 0.9615384615384616
+ },
+ "hq-label": {
+  "hash": "a812e27a2d45c8358a56ea870e0838114b02fd97",
+  "bytes": 463916,
+  "at": "2026-12-13T14:10:08.156Z",
+  "take": {
+   "f0": 230.8,
+   "rate": 4.58,
+   "pause": 0.124,
+   "score": 0.9
+  },
+  "seconds": 28.9,
+  "tempo": 1
+ },
+ "hq-listed": {
+  "hash": "992e399ab43f08b9a518344c8771b5aeb1617c76",
+  "bytes": 267692,
+  "at": "2026-12-13T14:11:23.059Z",
+  "take": {
+   "f0": 233,
+   "rate": 4.2,
+   "pause": 0.152,
+   "score": 1.52
+  },
+  "seconds": 17.388,
+  "tempo": 1.0714285714285714
+ },
+ "tr-pack": {
+  "hash": "faf8f0fab6d7e774d9305ec2db64df92a5b410ca",
+  "bytes": 198956,
+  "at": "2026-12-13T14:12:10.691Z",
+  "take": {
+   "f0": 224.3,
+   "rate": 4.14,
+   "pause": 0.119,
+   "score": 1.59
+  },
+  "seconds": 12.494,
+  "tempo": 1.0869565217391306
+ },
+ "tr-receive": {
+  "hash": "60cee937e257b00df4b93253bd53d9b6396cafa7",
+  "bytes": 216620,
+  "at": "2026-12-13T14:12:57.418Z",
+  "take": {
+   "f0": 224.3,
+   "rate": 4.55,
+   "pause": 0.089,
+   "score": 1.7
+  },
+  "seconds": 13.7,
+  "tempo": 1
+ },
+ "sale-today": {
+  "hash": "32cc5d04affcee061fe43bd99f414ce7c43ef888",
+  "bytes": 311852,
+  "at": "2026-12-13T14:29:30.619Z",
+  "take": {
+   "f0": 230.8,
+   "rate": 4.67,
+   "pause": 0.099,
+   "score": 1.28
+  },
+  "seconds": 19.417,
+  "tempo": 0.9635974304068523
+ },
+ "sale-scan": {
+  "hash": "f564e592eea851b6bb5341b18278f5ee60cedbb9",
+  "bytes": 264620,
+  "at": "2026-12-13T14:14:52.497Z",
+  "take": {
+   "f0": 212.4,
+   "rate": 3.74,
+   "pause": 0.122,
+   "score": 2.48
+  },
+  "seconds": 17.027,
+  "tempo": 1.1
+ },
+ "sale-qr": {
+  "hash": "4f0a936008c132db2cdd551bf83bfee88dceef63",
+  "bytes": 175148,
+  "at": "2026-12-13T14:15:47.441Z",
+  "take": {
+   "f0": 230.8,
+   "rate": 5.01,
+   "pause": 0.1,
+   "score": 1.9
+  },
+  "seconds": 10.865,
+  "tempo": 0.9259259259259258
+ },
+ "cust-pay": {
+  "hash": "344da0b9d549690ad1fb13bc99b82407870f3a36",
+  "bytes": 218540,
+  "at": "2026-12-13T14:17:18.021Z",
+  "take": {
+   "f0": 222.2,
+   "rate": 4.46,
+   "pause": 0.1,
+   "score": 1.48
+  },
+  "seconds": 14.68,
+  "tempo": 1
+ },
+ "cust-add": {
+  "hash": "e220ad575de8905e7f41e2c160f91e7ca32f434c",
+  "bytes": 410924,
+  "at": "2026-12-13T14:19:06.434Z",
+  "take": {
+   "f0": 228.6,
+   "rate": 4.74,
+   "pause": 0.08,
+   "score": 1.49
+  },
+  "seconds": 25.87,
+  "tempo": 0.9493670886075949
+ },
+ "sale-done": {
+  "hash": "f75ac2879272771243071c04340c211c306bb9ac",
+  "bytes": 265388,
+  "at": "2026-12-13T14:20:27.508Z",
+  "take": {
+   "f0": 220.2,
+   "rate": 4.67,
+   "pause": 0.115,
+   "score": 1.99
+  },
+  "seconds": 16.521,
+  "tempo": 0.9635974304068523
+ },
+ "wx-open": {
+  "hash": "09814ec860d6e6df273771265a2351fb9278885c",
+  "bytes": 402092,
+  "at": "2026-12-13T14:22:33.034Z",
+  "take": {
+   "f0": 230.8,
+   "rate": 4.45,
+   "pause": 0.117,
+   "score": 1.02
+  },
+  "seconds": 26.79,
+  "tempo": 1
+ },
+ "wx-followup": {
+  "hash": "14fd88fc9690e0060e9bb77cb9e7c2c337c3877c",
+  "bytes": 424748,
+  "at": "2026-12-13T14:24:35.968Z",
+  "take": {
+   "f0": 224.3,
+   "rate": 4.63,
+   "pause": 0.087,
+   "score": 1.45
+  },
+  "seconds": 27.914,
+  "tempo": 0.9719222462203024
+ },
+ "wx-restock": {
+  "hash": "234a74a9afea7e82e71ae512c83fce15dd1a6085",
+  "bytes": 263084,
+  "at": "2026-12-13T14:25:30.830Z",
+  "take": {
+   "f0": 224.3,
+   "rate": 4.42,
+   "pause": 0.15,
+   "score": 1.1
+  },
+  "seconds": 16.59,
+  "tempo": 1
+ },
+ "boss-trace": {
+  "hash": "2ad98ad81a8244d8c46523fd1d8bdf3ff8a56473",
+  "bytes": 430892,
+  "at": "2026-12-13T14:26:45.262Z",
+  "take": {
+   "f0": 228.6,
+   "rate": 4.54,
+   "pause": 0.094,
+   "score": 1.16
+  },
+  "seconds": 27.39,
+  "tempo": 1
+ },
+ "boss-board": {
+  "hash": "0d802da9aaf0409f5ba2df234d9140d1d0e67486",
+  "bytes": 343724,
+  "at": "2026-12-13T14:27:51.294Z",
+  "take": {
+   "f0": 233,
+   "rate": 4.29,
+   "pause": 0.122,
+   "score": 1.08
+  },
+  "seconds": 21.812,
+  "tempo": 1.048951048951049
+ }
+}

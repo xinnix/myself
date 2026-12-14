@@ -1,0 +1,15 @@
+{
+  "engine": "mlx-audio",
+  "model": "qwen3-tts-base",
+  "name": "如故演示 · 旁白",
+  "reference": "reference.wav",
+  "referenceText": "门店详情把这家店这个月的情况摆在一起：多少会员，多少库存，卖了多少，健康度几分。点哪一个，就看哪一个的明细。",
+  "takes": 4,
+  "seed": 20261216,
+  "targets": {
+    "pitch": 230,
+    "rate": 4.5,
+    "pause": 0.12,
+    "span": 150
+  }
+}

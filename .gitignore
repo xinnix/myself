@@ -58,6 +58,9 @@ marketing/intro-video/assets/tmp*/
 # Database backups
 backups/
 
+# 概念演示打包件（demo/ 目录已入库，zip 是导出副本）
+myself demo.zip
+
 # File uploads
 uploads/
 
