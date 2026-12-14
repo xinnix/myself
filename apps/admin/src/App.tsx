@@ -45,6 +45,7 @@ import { DashboardPage } from './modules/dashboard';
 import { InsightBoardPage } from './modules/insight';
 import { OpsBoardPage } from './modules/opsboard';
 import { ProductListPage, OrderListPage, OrderDetailPage } from './modules/product';
+import { InventoryBalancePage, InventoryMovementPage } from './modules/inventory';
 import { ArticleListPage, ArticleCommentListPage } from './modules/article';
 import { GiftListPage, MembershipLevelListPage } from './modules/gift';
 import { StoreListPage } from './modules/store';
@@ -93,6 +94,8 @@ const PAGE_ELEMENTS: Record<string, React.ReactElement> = {
   '/kf/memories': <ContactMemoryListPage />,
   '/orders': <OrderListPage />,
   '/products': <ProductListPage />,
+  '/inventory': <InventoryBalancePage />,
+  '/inventory/movements': <InventoryMovementPage />,
   '/external-orders': <ExternalOrderListPage />,
   '/stores': <StoreListPage />,
   '/pos': <PosPage />,

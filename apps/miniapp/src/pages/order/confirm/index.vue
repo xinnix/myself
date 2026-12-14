@@ -17,13 +17,21 @@ definePage({
 // pay：KF 卡片/门店收银台码/待支付订单直达（orderNo）
 const mode = ref<'create' | 'create-cart' | 'pay'>('create')
 const slug = ref('')
+const skuId = ref('')
 const orderNo = ref('')
 const fromCartIds = ref<string[]>([])
 // 门店收银台扫码进入（scene=o=<orderNo>），领取/加载失败时给出场景化文案
 const fromScene = ref(false)
 
 const product = ref<MallProduct | null>(null)
-const cartItems = ref<{ cartId: string; product: MallProduct; quantity: number }[]>([])
+const cartItems = ref<
+  {
+    cartId: string
+    product: MallProduct
+    sku: { id: string; color: string; size: string; priceFen: number } | null
+    quantity: number
+  }[]
+>([])
 const order = ref<MallOrder | null>(null)
 const addresses = ref<MallAddress[]>([])
 const selectedAddress = ref<MallAddress | null>(null)
@@ -34,11 +42,17 @@ const errorMsg = ref('')
 // onShow 首次完整初始化；返回时静默刷新地址（保留已选，新建地址可见）
 const inited = ref(false)
 
+const selectedSku = computed(() => product.value?.skus?.find((s) => s.id === skuId.value) ?? null)
+const unitPriceFen = computed(() => selectedSku.value?.priceFen ?? product.value?.priceFen ?? 0)
+
 const totalFen = computed(() => {
   if (mode.value === 'create-cart') {
-    return cartItems.value.reduce((sum, i) => sum + i.product.priceFen * i.quantity, 0)
+    return cartItems.value.reduce(
+      (sum, i) => sum + (i.sku?.priceFen ?? i.product.priceFen) * i.quantity,
+      0,
+    )
   }
-  if (mode.value === 'create') return (product.value?.priceFen ?? 0) * quantity.value
+  if (mode.value === 'create') return unitPriceFen.value * quantity.value
   return order.value?.totalAmountFen ?? 0
 })
 
@@ -61,6 +75,7 @@ onLoad((options: any) => {
   } else if (options?.slug) {
     mode.value = 'create'
     slug.value = options.slug
+    skuId.value = options.skuId ? String(options.skuId) : ''
   }
 })
 
@@ -109,6 +124,15 @@ async function init() {
         mallApi.listAddresses(),
       ])
       product.value = productRes.data
+      // 服装商品必须有有效 SKU 才能下单（购物车/详情页已选）
+      if (product.value.skus?.length) {
+        const matched = product.value.skus.find((s) => s.id === skuId.value)
+        if (!matched) {
+          errorMsg.value = '请选择颜色和尺码后下单'
+        } else if (!matched.available) {
+          errorMsg.value = '该规格已售罄，请返回选择其他规格'
+        }
+      }
       addresses.value = addressRes.data || []
       selectedAddress.value = addresses.value.find((a) => a.isDefault) || addresses.value[0] || null
     } else if (mode.value === 'create-cart') {
@@ -119,7 +143,12 @@ async function init() {
         : all
       cartItems.value = picked
         .filter((i) => i.product && i.product.status === 'ACTIVE')
-        .map((i) => ({ cartId: i.id, product: i.product!, quantity: i.quantity }))
+        .map((i) => ({
+          cartId: i.id,
+          product: i.product!,
+          sku: i.sku ?? null,
+          quantity: i.quantity,
+        }))
       if (!cartItems.value.length) {
         errorMsg.value = '所选商品已下架或购物车为空'
       }
@@ -224,8 +253,18 @@ async function submitOrder() {
     // 购物车结算（多商品）/ 详情直购（单商品）共用 items 入参
     const items =
       mode.value === 'create-cart'
-        ? cartItems.value.map((i) => ({ productId: i.product.id, quantity: i.quantity }))
-        : [{ productId: product.value!.id, quantity: quantity.value }]
+        ? cartItems.value.map((i) => ({
+            productId: i.product.id,
+            skuId: i.sku?.id,
+            quantity: i.quantity,
+          }))
+        : [
+            {
+              productId: product.value!.id,
+              skuId: selectedSku.value?.id,
+              quantity: quantity.value,
+            },
+          ]
     const res = await mallApi.createOrder({
       items,
       addressId: selectedAddress.value.id,
@@ -294,8 +333,11 @@ function goOrders() {
             />
             <view class="flex-1">
               <text class="block text-base text-on-surface font-bold">{{ product.name }}</text>
+              <text v-if="selectedSku" class="mt-1 block text-xs text-on-surface-variant">
+                {{ selectedSku.color }} / {{ selectedSku.size }}
+              </text>
               <text class="mt-1 block text-sm text-primary font-bold">
-                ¥{{ formatPrice(product.priceFen) }}
+                ¥{{ formatPrice(unitPriceFen) }}
               </text>
             </view>
             <view class="stepper">
@@ -325,8 +367,11 @@ function goOrders() {
             />
             <view class="flex-1">
               <text class="block text-base text-on-surface font-bold">{{ item.product.name }}</text>
+              <text v-if="item.sku" class="mt-1 block text-xs text-on-surface-variant">
+                {{ item.sku.color }} / {{ item.sku.size }}
+              </text>
               <text class="mt-1 block text-sm text-primary font-bold">
-                ¥{{ formatPrice(item.product.priceFen) }}
+                ¥{{ formatPrice(item.sku?.priceFen ?? item.product.priceFen) }}
               </text>
             </view>
             <view class="stepper">
@@ -371,6 +416,9 @@ function goOrders() {
               <view class="flex-1">
                 <text class="block text-base text-on-surface font-bold">
                   {{ item.product?.name ?? '商品' }}
+                </text>
+                <text v-if="item.sku" class="mt-1 block text-xs text-on-surface-variant">
+                  {{ item.sku.color }} / {{ item.sku.size }}
                 </text>
                 <text class="mt-1 block text-sm text-on-surface-variant">
                   ¥{{ formatPrice(item.unitPriceFen) }} ×{{ item.quantity }}

@@ -4,6 +4,17 @@
 import { API_ENDPOINTS } from '@/config/api'
 import { http } from '@/utils/http'
 
+export interface MallProductSku {
+  id: string
+  skuCode: string
+  color: string
+  size: string
+  /** 有效价（SKU 覆盖价优先，否则为款价） */
+  priceFen: number
+  /** 总仓是否有货（只暴露布尔） */
+  available: boolean
+}
+
 export interface MallProduct {
   id: string
   name: string
@@ -16,6 +27,8 @@ export interface MallProduct {
   priceFen: number
   originalPriceFen?: number
   features?: unknown
+  /** 有真实 SKU 的服装商品返回可选项；存量单规格商品为空 */
+  skus?: MallProductSku[]
 }
 
 /** 首页「今日为你选」条目：商品 + 选品理由（reason=null 前端回落 shortDescription） */
@@ -76,6 +89,8 @@ export type OrderSource =
 export interface MallOrderItem {
   id: string
   productId: string
+  skuId?: string | null
+  sku?: { skuCode: string; color: string; size: string } | null
   quantity: number
   unitPriceFen: number
   totalAmountFen: number
@@ -161,7 +176,7 @@ export const mallApi = {
     productId?: string
     addressId: string
     quantity?: number
-    items?: { productId: string; quantity: number }[]
+    items?: { productId: string; skuId?: string; quantity: number }[]
   }) => http.post<MallOrder>(API_ENDPOINTS.mallOrders, data),
   listOrders: (params?: { page?: number; limit?: number; status?: OrderStatus }) =>
     http.get<MallOrder[]>(API_ENDPOINTS.mallOrders, params),

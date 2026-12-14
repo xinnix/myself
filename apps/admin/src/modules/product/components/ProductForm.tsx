@@ -32,6 +32,40 @@ const fields: FieldDefinition[] = [
     tooltip: '唯一标识，用于 URL 和 API 引用',
   },
   {
+    key: 'styleNo',
+    label: '款号',
+    type: 'input',
+    tooltip: '服装款号，补货/期初导入按款号命中同一款；留空表示非服装商品',
+  },
+  {
+    key: 'season',
+    label: '季节',
+    type: 'input',
+    tooltip: '如 2026 秋冬，运营筛选用',
+  },
+  {
+    key: 'costFen',
+    label: '款级成本（元）',
+    type: 'custom',
+    render: () => (
+      <Form.Item
+        name="costFen"
+        label="款级成本（元）"
+        tooltip="SKU 未单独维护成本时用于展示；SKU 成本为权威值"
+        getValueProps={(v) => ({ value: typeof v === 'number' ? v / 100 : v })}
+        normalize={(v) => (v === null || v === undefined ? null : Math.round(v * 100))}
+      >
+        <InputNumber
+          min={0}
+          precision={2}
+          style={{ width: '100%' }}
+          placeholder="0.00"
+          addonAfter="元"
+        />
+      </Form.Item>
+    ),
+  },
+  {
     key: 'shortDescription',
     label: '简短描述',
     type: 'textarea',

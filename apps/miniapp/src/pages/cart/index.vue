@@ -27,7 +27,10 @@ const allChecked = computed(
 const checkedItems = computed(() => items.value.filter((i) => checkedIds.value.has(i.id)))
 const totalCount = computed(() => checkedItems.value.reduce((s, i) => s + i.quantity, 0))
 const totalFen = computed(() =>
-  checkedItems.value.reduce((s, i) => s + (i.product?.priceFen ?? 0) * i.quantity, 0),
+  checkedItems.value.reduce(
+    (s, i) => s + (i.sku?.priceFen ?? i.product?.priceFen ?? 0) * i.quantity,
+    0,
+  ),
 )
 
 onShow(async () => {
@@ -151,6 +154,9 @@ function goMall() {
             <text class="block truncate text-sm text-on-surface font-bold">
               {{ item.product?.name || '商品已删除' }}
             </text>
+            <text v-if="item.sku" class="mt-1 block text-xs text-on-surface-variant">
+              {{ item.sku.color }} / {{ item.sku.size }}
+            </text>
             <text
               v-if="item.product?.status && item.product.status !== 'ACTIVE'"
               class="mt-1 block text-xs text-on-surface-variant"
@@ -159,7 +165,7 @@ function goMall() {
             </text>
             <view class="mt-2 flex items-center justify-between">
               <text class="text-base text-primary font-bold">
-                ¥{{ formatPrice(item.product?.priceFen ?? 0) }}
+                ¥{{ formatPrice(item.sku?.priceFen ?? item.product?.priceFen ?? 0) }}
               </text>
               <view v-if="item.product?.status === 'ACTIVE'" class="flex items-center gap-2">
                 <view class="stepper-btn" @tap="changeQuantity(item, -1)">

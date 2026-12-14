@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { MallProduct } from '@/api/mall'
 import { onLoad } from '@dcloudio/uni-app'
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
 import { cartApi } from '@/api/cart'
 import { formatPrice, productApi } from '@/api/mall'
 import { serviceDeskApi } from '@/api/serviceDesk'
@@ -19,12 +19,59 @@ const loading = ref(true)
 const errorMsg = ref('商品不存在或已下架')
 const retryable = ref(false)
 const currentSlug = ref('')
+const selectedColor = ref('')
+const selectedSize = ref('')
+
+const skus = computed(() => product.value?.skus ?? [])
+const hasSkus = computed(() => skus.value.length > 0)
+const colors = computed(() => [...new Set(skus.value.map((s) => s.color))])
+const sizes = computed(() => {
+  const pool = selectedColor.value
+    ? skus.value.filter((s) => s.color === selectedColor.value)
+    : skus.value
+  return [...new Set(pool.map((s) => s.size))]
+})
+const selectedSku = computed(
+  () =>
+    skus.value.find((s) => s.color === selectedColor.value && s.size === selectedSize.value) ??
+    null,
+)
+const effectivePrice = computed(() => selectedSku.value?.priceFen ?? product.value?.priceFen ?? 0)
+const canBuy = computed(
+  () => !hasSkus.value || (!!selectedSku.value && selectedSku.value.available),
+)
+const specHint = computed(() => {
+  if (!hasSkus.value) return ''
+  if (!selectedColor.value) return '请选择颜色'
+  if (!selectedSize.value) return '请选择尺码'
+  if (!selectedSku.value?.available) return '该规格暂时售罄'
+  return ''
+})
+
+function pickColor(color: string) {
+  selectedColor.value = color
+  const pool = skus.value.filter((s) => s.color === color)
+  if (!pool.some((s) => s.size === selectedSize.value)) selectedSize.value = ''
+}
+
+function pickSize(size: string) {
+  selectedSize.value = size
+}
+
+function isSizeAvailable(color: string, size: string) {
+  return skus.value.find((s) => s.color === color && s.size === size)?.available ?? false
+}
 
 async function loadProduct(slug: string) {
   loading.value = true
   try {
     const res = await productApi.getBySlug(slug)
     product.value = res.data
+    // 单 SKU 商品自动带入，多规格需用户选择
+    if (res.data.skus?.length === 1) {
+      selectedColor.value = res.data.skus[0].color
+      selectedSize.value = res.data.skus[0].size
+    }
     // 行为埋点（best-effort，匿名可上报）：意图流「小程序抓意图」入口
     serviceDeskApi.track('behavior.product_viewed', { slug }).catch(() => undefined)
   } catch (error: any) {
@@ -73,13 +120,27 @@ function requireLogin(): boolean {
 
 function buyNow() {
   if (!product.value || !requireLogin()) return
-  uni.navigateTo({ url: `/pages/order/confirm/index?slug=${product.value.slug}` })
+  if (!canBuy.value) {
+    uni.showToast({ title: specHint.value || '该规格暂时售罄', icon: 'none' })
+    return
+  }
+  const skuQuery = selectedSku.value ? `&skuId=${selectedSku.value.id}` : ''
+  uni.navigateTo({
+    url: `/pages/order/confirm/index?slug=${product.value.slug}${skuQuery}`,
+  })
 }
 
 async function addToCart() {
   if (!product.value || !requireLogin()) return
+  if (!canBuy.value) {
+    uni.showToast({ title: specHint.value || '该规格暂时售罄', icon: 'none' })
+    return
+  }
   try {
-    await cartApi.add({ productId: product.value.id })
+    await cartApi.add({
+      productId: product.value.id,
+      skuId: selectedSku.value?.id,
+    })
     uni.showToast({ title: '已加入购物车', icon: 'success' })
   } catch (error: any) {
     uni.showToast({ title: error?.message || '加入购物车失败', icon: 'none' })
@@ -103,7 +164,7 @@ async function addToCart() {
 
       <view class="px-4 py-4">
         <view class="flex items-baseline gap-3">
-          <text class="text-lg text-primary font-bold"> ¥{{ formatPrice(product.priceFen) }} </text>
+          <text class="text-lg text-primary font-bold"> ¥{{ formatPrice(effectivePrice) }} </text>
           <text
             v-if="product.originalPriceFen"
             class="text-sm text-on-surface-variant line-through"
@@ -124,14 +185,54 @@ async function addToCart() {
             {{ product.description }}
           </text>
         </view>
+
+        <!-- 服装款选色选码：未选齐/售罄时禁用购买 -->
+        <view v-if="hasSkus" class="spec-card mt-4 rounded-xl p-4">
+          <view class="spec-row">
+            <text class="spec-label">颜色</text>
+            <view class="spec-options">
+              <view
+                v-for="color in colors"
+                :key="color"
+                class="spec-chip"
+                :class="{ active: selectedColor === color }"
+                @tap="pickColor(color)"
+              >
+                <text class="spec-chip-text">{{ color }}</text>
+              </view>
+            </view>
+          </view>
+          <view v-if="selectedColor" class="spec-row mt-3">
+            <text class="spec-label">尺码</text>
+            <view class="spec-options">
+              <view
+                v-for="size in sizes"
+                :key="size"
+                class="spec-chip"
+                :class="{
+                  active: selectedSize === size,
+                  disabled: !isSizeAvailable(selectedColor, size),
+                }"
+                @tap="isSizeAvailable(selectedColor, size) && pickSize(size)"
+              >
+                <text class="spec-chip-text">
+                  {{ size }}{{ isSizeAvailable(selectedColor, size) ? '' : '（售罄）' }}
+                </text>
+              </view>
+            </view>
+          </view>
+          <text v-if="specHint" class="mt-3 block text-xs text-on-surface-variant">
+            {{ specHint }}
+          </text>
+        </view>
       </view>
 
       <!-- 底部购买栏：加购 + 立即购买（问AI 由常驻悬浮球承接，自动携带本页商品上下文） -->
       <view class="bottom-bar">
-        <view class="cart-btn" @tap="addToCart">
+        <view class="cart-btn" :class="{ disabled: !canBuy }" @tap="addToCart">
           <text class="cart-btn-text"> 加入购物车 </text>
         </view>
-        <view class="buy-btn" @tap="buyNow">
+        <view class="buy-btn" :class="{ disabled: !canBuy }" @tap="buyNow">
           <text class="buy-btn-text"> 立即购买 </text>
         </view>
       </view>
@@ -156,6 +257,58 @@ async function addToCart() {
 .desc-card {
   background: rgba(255, 255, 255, 0.95);
   border: 1rpx solid rgba(43, 34, 38, 0.08);
+}
+
+.spec-card {
+  background: rgba(255, 255, 255, 0.95);
+  border: 1rpx solid rgba(43, 34, 38, 0.08);
+}
+
+.spec-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 20rpx;
+}
+
+.spec-label {
+  width: 72rpx;
+  flex-shrink: 0;
+  padding-top: 10rpx;
+  font-size: 26rpx;
+  font-weight: 600;
+  color: #2b2226;
+}
+
+.spec-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16rpx;
+}
+
+.spec-chip {
+  padding: 10rpx 28rpx;
+  border: 2rpx solid rgba(43, 34, 38, 0.14);
+  border-radius: 999rpx;
+  background: #ffffff;
+
+  &.active {
+    border-color: #c4737e;
+    background: rgba(196, 115, 126, 0.1);
+  }
+
+  &.disabled {
+    opacity: 0.4;
+  }
+}
+
+.spec-chip-text {
+  font-size: 26rpx;
+  color: #2b2226;
+}
+
+.cart-btn.disabled,
+.buy-btn.disabled {
+  opacity: 0.45;
 }
 
 .bottom-bar {

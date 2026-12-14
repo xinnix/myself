@@ -194,20 +194,12 @@ export const ArticleStatusOptions = [
   { label: 'OFFLINE', value: 'OFFLINE' },
 ] as const;
 
-export const ArticleCommentAuthorTypeOptions = [
-  { label: '顾客', value: 'USER' },
-  { label: '官方', value: 'ADMIN_OFFICIAL' },
-] as const;
-
-export const ArticleCommentStatusOptions = [
-  { label: '显示中', value: 'VISIBLE' },
-  { label: '已隐藏', value: 'HIDDEN' },
-] as const;
-
 export const CopilotTaskTypeOptions = [
   { label: 'REPURCHASE', value: 'REPURCHASE' },
   { label: 'FOLLOW_UP', value: 'FOLLOW_UP' },
   { label: 'ESCALATION', value: 'ESCALATION' },
+  { label: 'AFTERSALE_FOLLOW_UP', value: 'AFTERSALE_FOLLOW_UP' },
+  { label: 'WELCOME_FOLLOW_UP', value: 'WELCOME_FOLLOW_UP' },
 ] as const;
 
 export const CopilotTaskSourceTypeOptions = [
@@ -215,6 +207,7 @@ export const CopilotTaskSourceTypeOptions = [
   { label: 'ADMIN_MANUAL', value: 'ADMIN_MANUAL' },
   { label: 'KF_ESCALATION', value: 'KF_ESCALATION' },
   { label: 'AGENT_TRIGGER', value: 'AGENT_TRIGGER' },
+  { label: 'EVENT', value: 'EVENT' },
 ] as const;
 
 export const CopilotTaskStatusOptions = [
@@ -222,6 +215,7 @@ export const CopilotTaskStatusOptions = [
   { label: 'DONE', value: 'DONE' },
   { label: 'DISMISSED', value: 'DISMISSED' },
   { label: 'EXPIRED', value: 'EXPIRED' },
+  { label: 'CLOSED', value: 'CLOSED' },
 ] as const;
 
 export const MomentDraftStatusOptions = [
@@ -369,4 +363,44 @@ export const UserServiceReminderTypeOptions = [
   { label: 'LOGISTICS_DELIVERED', value: 'LOGISTICS_DELIVERED' },
   { label: 'REPURCHASE_WINDOW', value: 'REPURCHASE_WINDOW' },
   { label: 'ADVISOR_ACTION', value: 'ADVISOR_ACTION' },
+] as const;
+
+export const ArticleCommentAuthorTypeOptions = [
+  { label: 'USER', value: 'USER' },
+  { label: 'ADMIN_OFFICIAL', value: 'ADMIN_OFFICIAL' },
+] as const;
+
+export const ArticleCommentStatusOptions = [
+  { label: 'VISIBLE', value: 'VISIBLE' },
+  { label: 'HIDDEN', value: 'HIDDEN' },
+] as const;
+
+export const ArticleCommentIdentityTypeOptions = [{ label: 'USER', value: 'USER' }] as const;
+
+export const StoreTypeOptions = [
+  { label: 'WAREHOUSE', value: 'WAREHOUSE' },
+  { label: 'SHOP', value: 'SHOP' },
+] as const;
+
+export const ProductSkuStatusOptions = [
+  { label: '启用', value: 'ACTIVE' },
+  { label: '停用', value: 'INACTIVE' },
+] as const;
+
+export const StockMovementTypeOptions = [
+  { label: 'PURCHASE_IN', value: 'PURCHASE_IN' },
+  { label: 'TRANSFER_OUT', value: 'TRANSFER_OUT' },
+  { label: 'TRANSFER_IN', value: 'TRANSFER_IN' },
+  { label: 'SALE', value: 'SALE' },
+  { label: 'SALE_RELEASE', value: 'SALE_RELEASE' },
+  { label: 'RETURN', value: 'RETURN' },
+  { label: 'ADJUST', value: 'ADJUST' },
+] as const;
+
+export const StockSourceTypeOptions = [
+  { label: 'ORDER', value: 'ORDER' },
+  { label: 'TRANSFER', value: 'TRANSFER' },
+  { label: 'STOCKTAKE', value: 'STOCKTAKE' },
+  { label: 'IMPORT', value: 'IMPORT' },
+  { label: 'PURCHASE', value: 'PURCHASE' },
 ] as const;

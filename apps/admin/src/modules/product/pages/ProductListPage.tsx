@@ -16,6 +16,8 @@ interface ProductRecord {
   id: string;
   name: string;
   slug: string;
+  styleNo?: string | null;
+  season?: string | null;
   priceFen: number;
   originalPriceFen?: number;
   billingCycle: string;
@@ -28,6 +30,13 @@ interface ProductRecord {
 
 const columns: ColumnType<ProductRecord>[] = [
   { title: '产品名称', dataIndex: 'name', key: 'name', width: 200 },
+  {
+    title: '款号',
+    dataIndex: 'styleNo',
+    key: 'styleNo',
+    width: 130,
+    render: (val: string) => val || '-',
+  },
   { title: '标识', dataIndex: 'slug', key: 'slug', width: 140 },
   {
     title: '价格',
