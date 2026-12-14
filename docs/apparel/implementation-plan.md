@@ -1,6 +1,6 @@
 # 服装线实施计划
 
-> **状态**：🟡 M0 进行中 / M1 设计中（2026-12-14）
+> **状态**：🟡 M0 技术部分完成 / ✅ M1 已落地（代码 + 本地真库验证，2026-12-14）
 > **上游方案**：[assessment.md](assessment.md)（决策 D1–D13 以此为准）、[product-plan.md](product-plan.md)（产品逻辑）
 > **代码基线**：从如故 `weSale@2c5d7bf` 分叉（D12），本仓 HEAD 保留上游历史。
 > **进度台账**：[docs/ROADMAP.md](../ROADMAP.md)
@@ -9,14 +9,14 @@
 
 ## 1. 分期边界
 
-| 期 | 本轮做不做 | 内容 | 完成判据 |
-| --- | --- | --- | --- |
-| M0 立线 | ✅ 做 | fork、换装、章程、仓库骨架、spike 清单与摸底问卷落档 | 基线 `pnpm type-check` 绿；方案/章程/台账可读 |
-| M1 商品与库存地基 | ✅ 做 | SKU、库存余额与流水、期初导入、商城选色码、线上单扣减/回补 | assessment.md §10 M1 三条验收 |
-| M2 采购闭环 | ⏳ 等摸底 | 识别、校对、验货、定价、价签、上架 | — |
-| M3 调拨与门店销售 | ⏳ 等摸底 | 发货、收货、扫码开单、业绩 | — |
-| M4 连接 | ⏳ 等摸底 | 支付即连接、顾问指向卖方、回访任务 | — |
-| M5 复购经营 | ⏳ 等摸底 | 到货提醒、新品、换季、召回、看板 | — |
+| 期                | 本轮做不做 | 内容                                                       | 完成判据                                      |
+| ----------------- | ---------- | ---------------------------------------------------------- | --------------------------------------------- |
+| M0 立线           | ✅ 做      | fork、换装、章程、仓库骨架、spike 清单与摸底问卷落档       | 基线 `pnpm type-check` 绿；方案/章程/台账可读 |
+| M1 商品与库存地基 | ✅ 做      | SKU、库存余额与流水、期初导入、商城选色码、线上单扣减/回补 | assessment.md §10 M1 三条验收                 |
+| M2 采购闭环       | ⏳ 等摸底  | 识别、校对、验货、定价、价签、上架                         | —                                             |
+| M3 调拨与门店销售 | ⏳ 等摸底  | 发货、收货、扫码开单、业绩                                 | —                                             |
+| M4 连接           | ⏳ 等摸底  | 支付即连接、顾问指向卖方、回访任务                         | —                                             |
+| M5 复购经营       | ⏳ 等摸底  | 到货提醒、新品、换季、召回、看板                           | —                                             |
 
 ## 2. M0 立线
 
@@ -52,13 +52,13 @@
 
 ### 3.1 目标与验收
 
-| 目标 | 验收（assessment.md §10） |
-| --- | --- |
-| SKU | 一个款下多个色码；吊牌码 `款号-色-码` 唯一 |
+| 目标           | 验收（assessment.md §10）                                  |
+| -------------- | ---------------------------------------------------------- |
+| SKU            | 一个款下多个色码；吊牌码 `款号-色-码` 唯一                 |
 | 库存余额与流水 | 任取十个 SKU，余额等于实点；流水只追加、带来源单据与操作人 |
-| 期初导入 | Excel/CSV 导入后抽盘一致 |
-| 商城选色码 | 多规格商品必须选码才能加购；线上单支付后总仓减一 |
-| 扣减/回补 | 下单即扣，超时关单/取消回补，库存不为负 |
+| 期初导入       | Excel/CSV 导入后抽盘一致                                   |
+| 商城选色码     | 多规格商品必须选码才能加购；线上单支付后总仓减一           |
+| 扣减/回补      | 下单即扣，超时关单/取消回补，库存不为负                    |
 
 ### 3.2 数据模型（草案，待评审）
 
@@ -156,104 +156,134 @@ model StockMovement {
 
 对现有模型的改动（全部可空或带默认值）：
 
-| 模型 | 改动 |
-| --- | --- |
-| `Product` | `styleNo String? @map("style_no")`（款号，补货命中）、`season String?`、`costFen Int? @map("cost_fen")` |
-| `Store` | `type StoreType @default(SHOP)`；迁移预置一条 `code='CENTRAL'` 的总仓 |
-| `OrderItem` | `skuId String? @map("sku_id")` + 关系 + 索引（存量单无 SKU） |
-| `CartItem` | `skuId String? @map("sku_id")`；唯一键 `userId+productId` → `userId+skuId`；迁移为存量商品生成默认 SKU 并回填 |
+| 模型        | 改动                                                                                                          |
+| ----------- | ------------------------------------------------------------------------------------------------------------- |
+| `Product`   | `styleNo String? @map("style_no")`（款号，补货命中）、`season String?`、`costFen Int? @map("cost_fen")`       |
+| `Store`     | `type StoreType @default(SHOP)`；迁移预置一条 `code='CENTRAL'` 的总仓                                         |
+| `OrderItem` | `skuId String? @map("sku_id")` + 关系 + 索引（存量单无 SKU）                                                  |
+| `CartItem`  | `skuId String? @map("sku_id")`；唯一键 `userId+productId` → `userId+skuId`；迁移为存量商品生成默认 SKU 并回填 |
 
 ### 3.3 库存服务（`modules/retail/`）
 
-一条写路径，两个原语：
+**M1 落地约束（三份设计评审后定型）**
 
-```
-applyMovement(tx, { locationId, skuId, delta, type, sourceType, sourceId, operator })
-  ├─ delta < 0：条件扣减 updateMany(quantity >= -delta)，count=0 抛「库存不足」
-  ├─ delta > 0：upsert 余额
-  ├─ 回读余额 → 写 StockMovement（balanceAfter）
-  └─ 全程在调用方的 $transaction 内
-```
-
-- 余额与流水同事务（铁律 3）。
-- 不允许负库存（铁律 2）：扣减用条件更新，并发安全。
-- 订单占用与回补成对：
-  - `reserveOrderStock(tx, order)`：门店单扣 `order.storeId`，线上单扣总仓。
-  - `releaseOrderStock(tx, order)`：按原流水回补，写 `SALE_RELEASE`。
-  - 幂等键：`(sourceType='ORDER', sourceId=orderId, type)` 查重，防重复回补。
-- 退款回补留到 M3（随退换货），M1 只做未付关单回补。
+1. **M1 只给小程序单接库存**：`createMiniappOrder` 下单扣总仓，`cancelExpiredOrder` 关单回补。
+   - `createStoreOrder`（POS）**不接**：M1 没有任何把库存铺到门店的路径（调拨在 M3），接了只会账实不符。推迟 M3，随调拨/门店入库一起上。
+   - `createOrder`（KF）**不接**：客服链路没有选码能力，M1 不扣库存；商品若已有真实 SKU 且未给 `skuId`，直接拒绝建单（不能静默落到占位 SKU 错扣）。
+2. **一条写路径** `applyMovement(tx, …)`，余额与流水同事务：
+   - 用 `UPDATE … SET quantity = quantity + $delta WHERE … AND quantity + $delta >= 0 RETURNING quantity`（加库存用 `INSERT … ON CONFLICT DO UPDATE … RETURNING quantity`）一次拿到 `balanceAfter`，不做事后回读。
+   - 幂等键行级化：`(sourceType, sourceId, type, skuId)` 唯一索引；写入前在同一事务内 `pg_advisory_xact_lock(hashtext(key))` 串行化同键，再查重 → 已存在直接返回。
+   - 多明细按 `skuId` 全局排序后逐行加锁，避免死锁；捕获 `40P01` 由调用方整单重试（M1 先排序，不加重试框架）。
+   - 负库存由 SQL 条件更新兜底，`UPDATE` 返回 0 行 → 抛「库存不足」。
+3. **订单占用与回补成对**：
+   - `reserveOrderStock(tx, orderId, lines, locationId)`：逐行 `applyMovement(-qty, SALE, ORDER, orderId)`。
+   - `releaseOrderStock(tx, order)`：先查该单每个 `skuId` 的 `SALE` 流水；**只对真实扣过库存的行回补**，库位取自原 `SALE` 流水的 `locationId`（不重新推断），写 `SALE_RELEASE`；无 `SALE` 流水（存量单/KF 单/门店单）跳过。
+   - 重复关单只回补一次：关单 CAS `count>0` 才回补，回补本身也有唯一键兜底。
+4. **退款回补（小改动，M1 包含）**：`handleRefundCallback` 内对已扣库存的订单行写 `RETURN` 回补，库位同样取自原 `SALE` 流水，幂等键 `(ORDER, orderId, RETURN, skuId)`；兑换卡/积分单无 `OrderItem`，自然跳过。
+5. **占位 SKU 铁律**：`isPlaceholder=true` 的 SKU 不可选、不公开、不参与下单扣减。它只为存量商品的 `CartItem` 外键与「一商品至少一 SKU」不变量存在。存量非服装商品继续按商品级下单，库存不跟踪。
+6. **总仓唯一**：`Store.type=WAREHOUSE` 加部分唯一索引（`WHERE type='WAREHOUSE' AND deleted_at IS NULL`）；服务端按 `type` 查总仓，不只依赖 `code='CENTRAL'`。
 
 ### 3.4 接线点
 
-| # | 位置 | 改什么 | M1 |
-| --- | --- | --- | --- |
-| 1 | `order.service.ts` `resolveOrderLines` | 接受 `skuId`；有 SKU 的商品必须给 SKU；返回 sku 与价格 | ✅ |
-| 2 | `createMiniappOrder` | 事务内 `reserveOrderStock`（总仓） | ✅ |
-| 3 | `createStoreOrder` | 事务内 `reserveOrderStock`（门店） | ✅（为 M3 铺路，M1 即可用） |
-| 4 | `createOrder`（KF） | 同上（线上单，总仓）；无 SKU 的存量商品走默认 SKU | ✅ |
-| 5 | `cancelExpiredOrder` / `order-expiry.service.ts` | 事务内 `releaseOrderStock`；注释口径同步改 | ✅ |
-| 6 | 店员取消订单（若有） | 回补 | 查无入口，补 REST 时接 |
-| 7 | `cart.service.ts` | 按 `skuId` 加购/改量；多规格商品必须选码 | ✅ |
-| 8 | `mall.service.ts` 下单 | `items[].skuId` 透传 | ✅ |
-| 9 | `Product` 详情接口（REST + tRPC） | 返回 `skus[]`（公开字段） | ✅ |
-| 10 | `admin-nav.ts` + `GRANT_GROUPS` + `seed.ts` | 零售菜单组：库存查询、期初导入、SKU 管理 | ✅ |
-| 11 | 新增零售 REST 控制器 | 员工端/导入走 REST（uni-app 先例：`utils/http.ts`） | ✅ |
+| #   | 位置                                        | 改什么                                                                                                                           | M1   |
+| --- | ------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- | ---- |
+| 1   | `order.service.ts` `resolveOrderLines`      | 接受 `skuId`；校验 SKU 归属/ACTIVE/未删/非占位；价格用 `sku.priceFen ?? product.priceFen`；多规格商品缺 `skuId` 时按路径策略拒绝 | ✅   |
+| 2   | `createMiniappOrder`                        | 事务内 `reserveOrderStock`（总仓）；`skuPolicy='required'`                                                                       | ✅   |
+| 3   | `createStoreOrder`                          | 不接库存；`skuPolicy='optional'`（有真实 SKU 且无 skuId → 拒绝，避免错单）                                                       | 不接 |
+| 4   | `createOrder`（KF）                         | 不接库存；同上策略，不静默用占位 SKU                                                                                             | 不接 |
+| 5   | `cancelExpiredOrder`                        | 事务内 CAS 关单成功后 `releaseOrderStock`                                                                                        | ✅   |
+| 6   | `handleRefundCallback`                      | REFUNDED 落地时按原 SALE 流水回补                                                                                                | ✅   |
+| 7   | `markPaidByOrderNo`                         | 状态推进改 CAS（`updateMany where status=PENDING`），消除与关单的覆盖竞态                                                        | ✅   |
+| 8   | `cart.service.ts`                           | 唯一键切 `(userId, skuId)`；校验 SKU 归属/可售；无真实 SKU 的存量商品用占位 SKU 挂车（前端不显示规格）                           | ✅   |
+| 9   | `mall.service.ts` 下单                      | `items[].skuId` 透传（shared schema 已加）                                                                                       | ✅   |
+| 10  | `Product` 详情接口（REST + tRPC）           | 显式字段白名单返回 `skus[]`；**绝不返回 `costFen`**；只给 `available` 布尔，不给精确库存数                                       | ✅   |
+| 11  | `admin-nav.ts` + `GRANT_GROUPS` + `seed.ts` | 零售菜单：库存查询、期初导入（仅 `inventory:read/import`）                                                                       | ✅   |
+| 12  | 新增零售 REST 控制器                        | 期初导入走 REST；`JwtAuthGuard` + 显式校验 `user.type==='admin'` 与 `inventory:import`                                           | ✅   |
 
 ### 3.5 期初导入
 
-- 入口：管理后台「库存 → 期初导入」，上传 CSV/Excel。
-- 列：`款号, 品名, 颜色, 尺码, 吊牌码, 供应商条码, 成本(元), 零售价(元), 总仓数量`。
-- 行为：按款号 upsert `Product`（款）+ `ProductSku`；写 `StockBalance`（总仓）+ `StockMovement(ADJUST, sourceType=IMPORT)`。
-- 校验：吊牌码重复、颜色/尺码为空、数量为负 → 整批拒绝并返回行号。
-- 实现顺序：先 CSV（无新依赖），Excel 用 `xlsx` 若仓库已有依赖；没有再评估。
+- 入口：管理后台「库存 → 期初导入」，上传 CSV/Excel（`exceljs` 仓库已有）。
+- 列：`款号, 品名, 颜色, 尺码, 吊牌码, 供应商条码, 成本(分), 零售价(分), 总仓数量`。
+- 行为：按款号 upsert `Product`（款）+ `ProductSku`（按 `skuCode`）；写 `StockBalance`（总仓）+ `StockMovement(ADJUST, sourceType=IMPORT)`。
+- **批次幂等**：`batchId = sha256(文件内容)` 作为 `sourceId`；同一文件重复上传不重复入库。
+- 语义：**增量入库**（每行 `delta=quantity`），不覆盖既有余额；期初导入只用于首次铺货，M2 起走采购入库。
+- 校验：吊牌码/款色码重复、颜色/尺码为空、数量为负、同一款号品名不一致 → 整批拒绝并返回行号；全部行通过才写库。
+- 操作人：`operatorType='ADMIN'`、`operatorId=当前管理员`。
 
 ### 3.6 商城选色码
 
-- 商品详情返回 `skus[]`：`id/skuCode/color/size/priceFen/status/stock`（stock 为总仓可用数）。
-- 小程序详情页：颜色、尺码两个选择器；未选齐时「加入购物车」禁用；售罄的码置灰。
+- 商品详情返回 `skus[]`：`id/skuCode/color/size/priceFen/available`（`available` 仅表示总仓是否有货）。
+- 公开条件：`Product.status=ACTIVE && !deletedAt && sku.status=ACTIVE && !sku.deletedAt && !sku.isPlaceholder`。
+- 小程序详情页：颜色、尺码两个选择器；未选齐时「加入购物车」「立即购买」禁用；售罄置灰；价格随选中 SKU 切换。
 - 购物车按 `skuId` 去重累加；下单 items 带 `skuId`。
-- 存量单商品（无 SKU）：迁移生成默认 SKU（颜色「默认」、尺码「均码」、码 `款号-DEFAULT`），前端不显示选择器。
+- 存量商品（只有占位 SKU）：接口返回空 `skus[]`，前端不显示选择器，沿用商品级加购/下单。
 
 ### 3.7 权限与菜单
 
-| 权限串 | 用途 |
-| --- | --- |
-| `inventory:read` | 库存余额、流水查询 |
-| `inventory:import` | 期初导入 |
-| `inventory:adjust` | 盘点调整（M1 只留权限点，接口随盘点） |
-| `sku:read/create/update/delete` | SKU 管理（挂在商品详情内） |
+| 权限串             | 用途               |
+| ------------------ | ------------------ |
+| `inventory:read`   | 库存余额、流水查询 |
+| `inventory:import` | 期初导入           |
 
-三处同步：`ADMIN_NAV`、`GRANT_GROUPS`、`seed.ts`；启动期 `AdminNavConsistencyService` 会校验。
+- 不设 `sku:read/create/update/delete`（M2 随商品/SKU 管理一起上），避免孤立 read 权限触发一致性校验。
+- 不设 `inventory:adjust`（盘点在 M3）。
+- 三处同步：`ADMIN_NAV`、`GRANT_GROUPS`、`seed.ts`；启动期 `AdminNavConsistencyService` 校验。
 
 ### 3.8 迁移策略
 
-1. 新表：`product_skus`、`stock_balances`、`stock_movements`。
-2. 存量列：`products.style_no/season/cost_fen`、`stores.type`、`order_items.sku_id`、`cart_items.sku_id`。
-3. 数据迁移：为每个存量 `Product` 生成默认 SKU；回填 `cart_items.sku_id`；`store` 预置总仓。
-4. 唯一键切换：先建新唯一索引 `(user_id, sku_id)`，再删旧 `(user_id, product_id)`。
-5. 全部用 `migrate dev` 本地验证；迁移文件入库。
+1. 迁移一（已生成）：新表 `product_skus`/`stock_balances`/`stock_movements`；`products.style_no/season/cost_fen`、`stores.type`、`order_items/cart_items.sku_id`；存量商品占位 SKU、购物车回填、总仓预置、唯一键切换。
+2. 迁移二：`OrderItem` 加 SKU 快照列（`sku_code_snapshot/sku_color_snapshot/sku_size_snapshot`，可空）；`stores` 加 `type='WAREHOUSE'` 部分唯一索引。
+3. 迁移在业务流量下执行时，`cart_items` 收紧约束会短暂阻塞旧代码加购；上线窗口需停旧 API 或低峰执行，迁移文件内注明。
+4. 每次迁移后用 `migrate diff` 校验 schema 与迁移状态一致（应为空）。
 
 ### 3.9 验证计划
 
-| 层 | 怎么验 |
-| --- | --- |
-| Schema | `prisma validate`、`prisma migrate dev` 本地库跑通 |
-| 库存服务 | vitest：扣减并发（条件更新 count=0）、回补幂等、余额流水一致 |
-| 订单 | vitest：miniapp 下单扣总仓、超时关单回补、库存不足拒绝 |
-| 类型 | `pnpm type-check` |
-| 商城 | 本地 H5：多规格商品不选码不能加购；选码后购物车/下单带 skuId |
-| 期初导入 | 造 10 个 SKU 的 CSV，导入后查余额与流水 |
+| 层       | 怎么验                                                                                                              |
+| -------- | ------------------------------------------------------------------------------------------------------------------- |
+| Schema   | `prisma validate`、`migrate diff` 为空、迁移在本地库重放通过                                                        |
+| 库存服务 | vitest：并发扣减不超卖、余额与流水一致、幂等重复调用只记一条、负库存拒绝、多行按 skuId 排序                         |
+| 订单     | vitest：miniapp 下单扣总仓、支付不重复扣、超时关单回补一次、双关单并发只回补一次、库存不足拒绝、多规格缺 skuId 拒绝 |
+| 公开接口 | 断言详情响应不含 `costFen/cost_fen`，占位 SKU 不出现，售罄 `available=false`                                        |
+| 权限     | `admin-nav.spec` 通过；seed 后 `inventory:read/import` 存在且导航三处一致                                           |
+| 类型     | `pnpm type-check`                                                                                                   |
+| 商城     | 本地 H5：多规格商品不选码不能加购；选码后购物车/下单带 skuId；售罄置灰                                              |
+| 期初导入 | 10 行 CSV 导入后余额/流水正确；同一文件二次上传不重复入库；错误行整批拒绝并给行号                                   |
+
+### 3.10 M1 落地记录（2026-12-14）
+
+**交付**
+
+- 数据：`ProductSku`、`StockBalance`、`StockMovement`；`Product.styleNo/season/costFen`、`Store.type`、`OrderItem.skuId + 三个快照列`、`CartItem.skuId`；三个迁移已追加并在本地 `migrate deploy` 通过。
+- 服务：`apps/api/src/modules/retail/`（StockService 单写路径、StockImportService、inventory tRPC/REST）。
+- 接线：小程序下单扣总仓、超时关单回补、退款回补；KF/门店单不扣库存；购物车/兑换卡对真实 SKU 商品强制选码。
+- 管理端：库存余额/流水两页 + 期初导入（CSV/XLSX，批次幂等、整批校验）；商品表单增加款号/季节/款级成本。
+- 小程序：详情页选色选码、售罄置灰、购物车/确认页透传 skuId、订单展示规格。
+
+**本地验证结果**
+
+- `pnpm type-check` 通过；API 1291 tests 全绿（含 3 个真实 PostgreSQL 集成文件）。
+- 并发：同一 SKU 初始 5 件、10 个事务各扣 1 → 5 成功 5 拒绝，余额 0，SALE 流水 5 条。
+- 幂等：并发 3 次同来源同类型写入 → 只落 1 条流水、只加一次库存；重复关单/重复退款回调不叠加回补。
+- 订单：下单扣减 + SKU 快照；库存不足整单回滚（订单不落库）；关单回补；支付后退款写 RETURN。
+- 导入：10 行 CSV 建 3 款 10 SKU、余额合计 55；同一文件二次上传 `movementCount=0`；错误行整批拒绝；增量文件只加库存不重复建款。
+- 权限：seed 后 `inventory:read/import` 存在；管理员/超管可导入，访客只读；`admin-nav.spec` 通过。
+
+**未覆盖 / 后续**
+
+- 管理端与小程序页面未做浏览器手测（类型检查通过；本地 H5 选码流程待人工走查）。
+- 门店单库存接线、调拨、盘点、改价按计划留到 M3。
 
 ## 4. 风险与未决
 
-| 项 | 说明 | 处理 |
-| --- | --- | --- |
-| `CartItem` 唯一键切换 | 破坏性约束变更 | 迁移生成默认 SKU + 回填；先本地验证 |
-| 旁路建单 | `gift.service.ts`、`coupon.service.ts` 绕过 `OrderService` | M1 不接库存；礼品/兑换卡不属于服装 SKU，M1 后在确认页补选码（assessment.md §6.7） |
-| KF 建单 | 客服链路建单也要扣库存 | M1 接默认 SKU + 库存；S5 识别准确率不影响 |
-| 事件白名单 | 未登记事件被丢弃 | 交付完成/调拨到店/缺货登记在 M3/M4 登记，M1 不新增 |
-| 如故存量数据 | demo 护肤商品会生成默认 SKU | 数据仅用于开发；期初导入会重建服装商品 |
-| 真机与外部平台 | S1–S6 无法在本地完成 | M0 待办，等商家/真机 |
+| 项                    | 说明                                                       | 处理                                                                              |
+| --------------------- | ---------------------------------------------------------- | --------------------------------------------------------------------------------- |
+| `CartItem` 唯一键切换 | 破坏性约束变更                                             | 迁移生成默认 SKU + 回填；先本地验证                                               |
+| 旁路建单              | `gift.service.ts`、`coupon.service.ts` 绕过 `OrderService` | M1 不接库存；礼品/兑换卡不属于服装 SKU，M1 后在确认页补选码（assessment.md §6.7） |
+| KF 建单               | 客服链路没有选码能力                                       | M1 不扣库存；真实 SKU 商品缺 `skuId` 时显式拒绝建单，绝不静默用占位 SKU 扣减      |
+| 门店单                | M1 没有门店入库来源                                        | 库存接线推迟 M3；M1 POS 仍可卖存量商品，真实 SKU 商品需等员工端扫码开单           |
+| 事件白名单            | 未登记事件被丢弃                                           | 交付完成/调拨到店/缺货登记在 M3/M4 登记，M1 不新增                                |
+| 如故存量数据          | demo 护肤商品会生成默认 SKU                                | 数据仅用于开发；期初导入会重建服装商品                                            |
+| 真机与外部平台        | S1–S6 无法在本地完成                                       | M0 待办，等商家/真机                                                              |
 
 ## 5. 本轮不做
 
