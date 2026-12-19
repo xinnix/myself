@@ -10,6 +10,10 @@ import { PrismaService } from './prisma/prisma.service';
 import { FileStorageService } from './shared/services/file-storage.service';
 import { OrderService } from './modules/product/services/order.service';
 import { StockService } from './modules/retail/services/stock.service';
+import { PurchaseService } from './modules/retail/services/purchase.service';
+import { PurchaseRecognitionService } from './modules/retail/services/purchase-recognition.service';
+import { PricingService } from './modules/retail/services/pricing.service';
+import { LabelService } from './modules/retail/services/label.service';
 import { WechatPayService } from './modules/payment/services/wechat-pay.service';
 import { WechatKfApiService } from './modules/wechat-kf/services/kf-api.service';
 import { WechatService } from './modules/wechat/wechat.service';
@@ -27,6 +31,10 @@ import {
   setFileStorageService,
   setOrderService,
   setStockService,
+  setPurchaseService,
+  setPurchaseRecognitionService,
+  setPricingService,
+  setLabelService,
   setWechatPayService,
   setWechatKfApiService,
   setWechatService,
@@ -183,6 +191,10 @@ async function bootstrap() {
   // tRPC 层使用的业务服务注册（修复模块级 new 绕过 DI 的问题）
   setOrderService(app.get(OrderService));
   setStockService(app.get(StockService));
+  setPurchaseService(app.get(PurchaseService));
+  setPurchaseRecognitionService(app.get(PurchaseRecognitionService));
+  setPricingService(app.get(PricingService));
+  setLabelService(app.get(LabelService));
   setWechatPayService(app.get(WechatPayService));
   setWechatKfApiService(app.get(WechatKfApiService));
   setWechatService(app.get(WechatService));

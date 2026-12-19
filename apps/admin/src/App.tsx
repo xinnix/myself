@@ -46,6 +46,13 @@ import { InsightBoardPage } from './modules/insight';
 import { OpsBoardPage } from './modules/opsboard';
 import { ProductListPage, OrderListPage, OrderDetailPage } from './modules/product';
 import { InventoryBalancePage, InventoryMovementPage } from './modules/inventory';
+import {
+  PurchaseOrderListPage,
+  PurchaseOrderEditorPage,
+  PurchaseOrderDetailPage,
+} from './modules/purchase';
+import { PricingPage } from './modules/pricing';
+import { LabelPrintPage } from './modules/labels';
 import { ArticleListPage, ArticleCommentListPage } from './modules/article';
 import { GiftListPage, MembershipLevelListPage } from './modules/gift';
 import { StoreListPage } from './modules/store';
@@ -96,6 +103,9 @@ const PAGE_ELEMENTS: Record<string, React.ReactElement> = {
   '/products': <ProductListPage />,
   '/inventory': <InventoryBalancePage />,
   '/inventory/movements': <InventoryMovementPage />,
+  '/purchases': <PurchaseOrderListPage />,
+  '/pricing': <PricingPage />,
+  '/labels': <LabelPrintPage />,
   '/external-orders': <ExternalOrderListPage />,
   '/stores': <StoreListPage />,
   '/pos': <PosPage />,
@@ -286,6 +296,30 @@ function AppContent() {
               element={
                 <RequirePermission page={NAV_PAGE['/orders']}>
                   <OrderDetailPage />
+                </RequirePermission>
+              }
+            />
+            <Route
+              path="purchases/new"
+              element={
+                <RequirePermission page={NAV_PAGE['/purchases']}>
+                  <PurchaseOrderEditorPage />
+                </RequirePermission>
+              }
+            />
+            <Route
+              path="purchases/:id/edit"
+              element={
+                <RequirePermission page={NAV_PAGE['/purchases']}>
+                  <PurchaseOrderEditorPage />
+                </RequirePermission>
+              }
+            />
+            <Route
+              path="purchases/:id"
+              element={
+                <RequirePermission page={NAV_PAGE['/purchases']}>
+                  <PurchaseOrderDetailPage />
                 </RequirePermission>
               }
             />

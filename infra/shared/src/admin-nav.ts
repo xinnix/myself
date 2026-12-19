@@ -124,6 +124,24 @@ export const ADMIN_NAV: AdminNavEntry[] = [
         permission: 'inventory:read',
       },
       {
+        key: '/purchases',
+        label: '采购单',
+        icon: 'ShoppingCartOutlined',
+        permission: 'purchase:read',
+      },
+      {
+        key: '/pricing',
+        label: '待定价',
+        icon: 'TagsOutlined',
+        permission: 'pricing:read',
+      },
+      {
+        key: '/labels',
+        label: '价签打印',
+        icon: 'PrinterOutlined',
+        permission: 'label:read',
+      },
+      {
         key: '/external-orders',
         label: '公域订单',
         icon: 'FileTextOutlined',
@@ -551,6 +569,31 @@ export const GRANT_GROUPS: GrantGroupDef[] = [
         actions: [
           { action: 'read', label: '查看余额 / 流水' },
           { action: 'import', label: '期初导入' },
+        ],
+      },
+      {
+        resource: 'purchase',
+        label: '采购单',
+        actions: [
+          { action: 'read', label: '查看采购单' },
+          { action: 'create', label: '新建 / 识别采购单' },
+          { action: 'update', label: '校对 / 提交 / 验货入库 / 关单' },
+        ],
+      },
+      {
+        resource: 'pricing',
+        label: '待定价',
+        actions: [
+          { action: 'read', label: '查看待定价 / 已定价' },
+          { action: 'update', label: '定价 / SKU 调价 / 上架' },
+        ],
+      },
+      {
+        resource: 'label',
+        label: '价签打印',
+        actions: [
+          { action: 'read', label: '预览价签' },
+          { action: 'create', label: '打印价签（记打印记录）' },
         ],
       },
       {

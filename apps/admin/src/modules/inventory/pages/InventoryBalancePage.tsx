@@ -34,7 +34,7 @@ const columns: ColumnType<InventoryBalanceRow>[] = [
     render: (_v, r) => (
       <span>
         {r.location?.name}
-        {r.location?.type === 'WAREHOUSE' ? (
+        {r.location?.type === 'WAREHOUSE' && r.location?.name !== '总仓' ? (
           <Typography.Text type="secondary">（总仓）</Typography.Text>
         ) : null}
       </span>

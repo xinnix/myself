@@ -589,6 +589,147 @@ export const StockImportRowSchema = z.object({
 export type StockImportRow = z.infer<typeof StockImportRowSchema>;
 
 // ============================================
+// Retail Purchase Schemas（服装线 M2 采购闭环）
+// 金额沿用「分」口径；状态对齐 schema.prisma enum PurchaseOrderStatus
+// ============================================
+
+export const PurchaseOrderStatusSchema = z.enum([
+  'DRAFT',
+  'SUBMITTED',
+  'PARTIAL',
+  'RECEIVED',
+  'CLOSED',
+  'CANCELLED',
+]);
+export type PurchaseOrderStatus = z.infer<typeof PurchaseOrderStatusSchema>;
+
+/** 可疑项规则标记（规则标，不用模型自评置信度） */
+export const PurchaseFlagSchema = z.object({
+  code: z.string().min(1),
+  message: z.string().min(1),
+});
+export type PurchaseFlag = z.infer<typeof PurchaseFlagSchema>;
+
+export const RecognitionItemSchema = z.object({
+  size: z.string().trim().max(32).default(''),
+  expectedQty: z.number().int().min(0).default(0),
+});
+export type RecognitionItem = z.infer<typeof RecognitionItemSchema>;
+
+export const RecognitionLineSchema = z.object({
+  styleNo: z.string().trim().max(64).default(''),
+  name: z.string().trim().max(120).default(''),
+  color: z.string().trim().max(32).default(''),
+  unitCostFen: z.number().int().min(0).nullable().optional(),
+  lineAmountFen: z.number().int().min(0).nullable().optional(),
+  rawText: z.string().nullable().optional(),
+  items: z.array(RecognitionItemSchema).default([]),
+  flags: z.array(PurchaseFlagSchema).default([]),
+});
+export type RecognitionLine = z.infer<typeof RecognitionLineSchema>;
+
+export const RecognitionResultSchema = z.object({
+  supplierName: z.string().nullable().optional(),
+  totalAmountFen: z.number().int().min(0).nullable().optional(),
+  lines: z.array(RecognitionLineSchema).default([]),
+  flags: z.array(PurchaseFlagSchema).default([]),
+});
+export type RecognitionResult = z.infer<typeof RecognitionResultSchema>;
+
+export const PurchaseOrderItemInputSchema = z.object({
+  size: z.string().trim().min(1, '尺码不能为空').max(32),
+  expectedQty: z.number().int().min(0, '数量不能为负'),
+});
+export type PurchaseOrderItemInput = z.infer<typeof PurchaseOrderItemInputSchema>;
+
+export const PurchaseOrderLineInputSchema = z.object({
+  styleNo: z.string().trim().max(64).default(''),
+  name: z.string().trim().max(120).default(''),
+  color: z.string().trim().max(32).default(''),
+  unitCostFen: z.number().int().min(0, '单价不能为负').default(0),
+  imageUrl: z.string().max(500).optional().nullable(),
+  rawText: z.string().optional().nullable(),
+  flags: z.array(PurchaseFlagSchema).optional().default([]),
+  items: z.array(PurchaseOrderItemInputSchema).min(1, '至少一个尺码'),
+});
+export type PurchaseOrderLineInput = z.infer<typeof PurchaseOrderLineInputSchema>;
+
+export const PurchaseOrderDraftSchema = z.object({
+  supplierName: z.string().trim().max(120).optional().nullable(),
+  receiptImageUrl: z.string().max(500).optional().nullable(),
+  remark: z.string().max(500).optional().nullable(),
+  flags: z.array(PurchaseFlagSchema).optional().default([]),
+  lines: z.array(PurchaseOrderLineInputSchema).min(1, '至少一条采购条目'),
+});
+export type PurchaseOrderDraftInput = z.infer<typeof PurchaseOrderDraftSchema>;
+
+export const RecognizePurchaseOrderSchema = z.object({
+  imageUrl: z.string().min(1, '请先上传采购单图片'),
+});
+export type RecognizePurchaseOrderInput = z.infer<typeof RecognizePurchaseOrderSchema>;
+
+export const ReceivePurchaseItemInputSchema = z.object({
+  itemId: z.string().min(1),
+  receivedQty: z.number().int().min(0, '实收数量不能为负').default(0),
+  defectiveQty: z.number().int().min(0, '瑕疵数量不能为负').default(0),
+  defectReason: z.string().trim().max(200).optional().nullable(),
+  photoUrl: z.string().max(500).optional().nullable(),
+});
+export const ReceivePurchaseOrderSchema = z.object({
+  remark: z.string().trim().max(200).optional().nullable(),
+  items: z.array(ReceivePurchaseItemInputSchema).min(1, '至少填写一行入库数量'),
+});
+export type ReceivePurchaseOrderInput = z.infer<typeof ReceivePurchaseOrderSchema>;
+
+export const ApplyPricingSchema = z.object({
+  productIds: z.array(z.string().min(1)).min(1),
+  multiplier: z.number().positive('倍率必须大于 0').max(20, '倍率最多 20'),
+});
+export type ApplyPricingInput = z.infer<typeof ApplyPricingSchema>;
+
+export const SetProductPriceSchema = z.object({
+  productId: z.string().min(1),
+  priceFen: z.number().int().positive('零售价必须为正整数（分）'),
+});
+export type SetProductPriceInput = z.infer<typeof SetProductPriceSchema>;
+
+export const SetSkuPriceSchema = z.object({
+  skuId: z.string().min(1),
+  priceFen: z.number().int().positive('SKU 价必须为正整数（分）').nullable(),
+});
+export type SetSkuPriceInput = z.infer<typeof SetSkuPriceSchema>;
+
+export const PublishProductsSchema = z.object({
+  productIds: z.array(z.string().min(1)).min(1),
+});
+
+export const PreviewLabelsSchema = z
+  .object({
+    orderId: z.string().min(1).optional(),
+    productIds: z.array(z.string().min(1)).optional(),
+    skuIds: z.array(z.string().min(1)).optional(),
+  })
+  .refine((v) => Boolean(v.orderId || v.productIds?.length || v.skuIds?.length), {
+    message: '请指定采购单、商品或 SKU',
+  });
+export type PreviewLabelsInput = z.infer<typeof PreviewLabelsSchema>;
+
+export const RecordPrintJobsSchema = z.object({
+  items: z
+    .array(
+      z.object({
+        skuId: z.string().min(1),
+        quantity: z.number().int().positive('打印张数必须大于 0'),
+      }),
+    )
+    .min(1, '至少选择一个 SKU'),
+  template: z.string().max(32).optional().default('40x30'),
+  printer: z.string().max(120).optional().nullable(),
+  remark: z.string().max(200).optional().nullable(),
+});
+export type RecordPrintJobsInput = z.infer<typeof RecordPrintJobsSchema>;
+
+// ============================================
 // Article Schemas（资讯内容）
 // ============================================
 

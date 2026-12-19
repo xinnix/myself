@@ -41,6 +41,8 @@ import {
   RocketOutlined,
   DatabaseOutlined,
   HistoryOutlined,
+  ShoppingCartOutlined,
+  PrinterOutlined,
 } from '@ant-design/icons';
 import { useState, useMemo } from 'react';
 import {
@@ -95,6 +97,8 @@ const iconMap: Record<string, React.ReactNode> = {
   RocketOutlined: <RocketOutlined />,
   DatabaseOutlined: <DatabaseOutlined />,
   HistoryOutlined: <HistoryOutlined />,
+  ShoppingCartOutlined: <ShoppingCartOutlined />,
+  PrinterOutlined: <PrinterOutlined />,
 };
 
 const icon = (name: string) => iconMap[name] ?? <SettingOutlined />;

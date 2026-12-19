@@ -18,6 +18,9 @@ import { landingStatsRouter } from '../modules/landing-track/trpc/landing-stats.
 import { productRouter } from '../modules/product/trpc/product.router';
 import { orderRouter } from '../modules/product/trpc/order.router';
 import { inventoryRouter } from '../modules/retail/trpc/inventory.router';
+import { purchaseRouter } from '../modules/retail/trpc/purchase.router';
+import { pricingRouter } from '../modules/retail/trpc/pricing.router';
+import { labelRouter } from '../modules/retail/trpc/label.router';
 import { storeRouter } from '../modules/store/trpc/store.router';
 import { posRouter } from '../modules/pos/trpc/pos.router';
 import { articleRouter } from '../modules/article/trpc/article.router';
@@ -70,6 +73,9 @@ export const appRouter = router({
   product: productRouter,
   order: orderRouter,
   inventory: inventoryRouter,
+  purchase: purchaseRouter,
+  pricing: pricingRouter,
+  label: labelRouter,
   store: storeRouter,
   pos: posRouter,
   article: articleRouter,

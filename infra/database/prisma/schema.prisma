@@ -36,6 +36,8 @@ model Admin {
   wecomConfigUpdatedBy          WecomConfig[]          @relation("WecomConfigUpdatedBy")
   productCreatedBy              Product[]              @relation("ProductCreatedBy")
   productUpdatedBy              Product[]              @relation("ProductUpdatedBy")
+  purchaseOrdersCreatedBy       PurchaseOrder[]        @relation("PurchaseOrderCreatedBy")
+  purchaseOrdersUpdatedBy       PurchaseOrder[]        @relation("PurchaseOrderUpdatedBy")
   giftCreatedBy                 Gift[]                 @relation("GiftCreatedBy")
   giftUpdatedBy                 Gift[]                 @relation("GiftUpdatedBy")
   membershipLevelCreatedBy      MembershipLevel[]      @relation("MembershipLevelCreatedBy")
@@ -1000,6 +1002,7 @@ model Product {
   costFen          Int?          @map("cost_fen") // 款级成本（分）；SKU 可单独覆盖
   priceFen         Int           @map("price_fen")
   originalPriceFen Int?          @map("original_price_fen")
+  pricedAt         DateTime?     @map("priced_at") // 采购款定价时间；null = 待定价
   billingCycle     BillingCycle  @default(ONE_TIME) @map("billing_cycle")
   features         Json          @default("[]")
   trialDays        Int?          @map("trial_days")
@@ -2400,11 +2403,13 @@ model ProductSku {
   updatedAt     DateTime         @updatedAt @map("updated_at")
   deletedAt     DateTime?        @map("deleted_at")
 
-  product    Product         @relation(fields: [productId], references: [id])
-  balances   StockBalance[]
-  movements  StockMovement[]
-  orderItems OrderItem[]
-  cartItems  CartItem[]
+  product            Product             @relation(fields: [productId], references: [id])
+  balances           StockBalance[]
+  movements          StockMovement[]
+  orderItems         OrderItem[]
+  cartItems          CartItem[]
+  purchaseOrderItems PurchaseOrderItem[] @relation("PurchaseOrderItems")
+  printJobs          PrintJob[]          @relation("PrintJobs")
 
   @@unique([productId, color, size])
   @@index([productId])
@@ -2456,4 +2461,164 @@ model StockMovement {
   @@index([locationId, createdAt])
   @@index([sourceType, sourceId])
   @@map("stock_movements")
+}
+
+
+// ============================================
+// 服装线零售 (Retail) —— M2 采购闭环
+// 方案：docs/apparel/assessment.md §5；实施计划 §3
+// 两层单据：条目行（款×色，挂照片/原文/规则标记）→ 明细行（款×色×码，带数量）
+// 分批入库用 PurchaseReceipt 作为库存流水来源（sourceId=receipt.id），
+// 避免同一采购单同一 SKU 第二次入库撞 StockMovement 幂等唯一键。
+// ============================================
+
+enum PurchaseOrderStatus {
+  DRAFT // 草稿：识别/手工校对中，尚未建款
+  SUBMITTED // 待收货
+  PARTIAL // 部分入库
+  RECEIVED // 全部入库
+  CLOSED // 关单：未到数量结平
+  CANCELLED // 取消（仅草稿）
+}
+
+/// 采购单：一张市场/供应商采购单（可带原图）。提交即建款。
+model PurchaseOrder {
+  id              String              @id @default(cuid())
+  orderNo         String              @unique @map("order_no")
+  status          PurchaseOrderStatus @default(DRAFT)
+  supplierName    String?             @map("supplier_name")
+  receiptImageUrl String?             @map("receipt_image_url") // 采购单原图
+  totalQuantity   Int                 @default(0) @map("total_quantity") // 应到总件数
+  totalAmountFen  Int                 @default(0) @map("total_amount_fen") // 应到金额（分）
+  flags           Json                @default("[]") // 单据级可疑项
+  remark          String?             @db.Text
+  createdById     String?             @map("created_by_id")
+  updatedById     String?             @map("updated_by_id")
+  submittedAt     DateTime?           @map("submitted_at")
+  receivedAt      DateTime?           @map("received_at")
+  closedAt        DateTime?           @map("closed_at")
+  cancelledAt     DateTime?           @map("cancelled_at")
+  createdAt       DateTime            @default(now()) @map("created_at")
+  updatedAt       DateTime            @updatedAt @map("updated_at")
+
+  createdBy Admin?                @relation("PurchaseOrderCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+  updatedBy Admin?                @relation("PurchaseOrderUpdatedBy", fields: [updatedById], references: [id], onDelete: SetNull)
+  lines     PurchaseOrderLine[]
+  items     PurchaseOrderItem[]
+  receipts  PurchaseReceipt[]
+
+  @@index([status])
+  @@index([createdById])
+  @@index([createdAt])
+  @@map("purchase_orders")
+}
+
+/// 采购条目行（款 × 色）：挂实物照片、识别原文和规则可疑标记。
+model PurchaseOrderLine {
+  id              String   @id @default(cuid())
+  purchaseOrderId String   @map("purchase_order_id")
+  styleNo         String   @map("style_no")
+  name            String
+  color           String
+  unitCostFen     Int      @default(0) @map("unit_cost_fen")
+  imageUrl        String?  @map("image_url") // 采购员拍的实物照片，提交后成为商品图
+  rawText         String?  @map("raw_text") @db.Text // 识别原文
+  flags           Json     @default("[]")
+  sort            Int      @default(0)
+  createdAt       DateTime @default(now()) @map("created_at")
+  updatedAt       DateTime @updatedAt @map("updated_at")
+
+  purchaseOrder PurchaseOrder       @relation(fields: [purchaseOrderId], references: [id], onDelete: Cascade)
+  items         PurchaseOrderItem[]
+
+  @@index([purchaseOrderId])
+  @@index([styleNo])
+  @@map("purchase_order_lines")
+}
+
+/// 采购明细行（款 × 色 × 码）：库房验货按这一层点数。
+model PurchaseOrderItem {
+  id              String   @id @default(cuid())
+  purchaseOrderId String   @map("purchase_order_id")
+  lineId          String   @map("line_id")
+  styleNo         String   @map("style_no")
+  name            String
+  color           String
+  size            String
+  skuCode         String?  @map("sku_code") // 提交后生成的吊牌码
+  skuId           String?  @map("sku_id")
+  expectedQty     Int      @default(0) @map("expected_qty") // 应到
+  receivedQty     Int      @default(0) @map("received_qty") // 实收入库累计
+  defectiveQty    Int      @default(0) @map("defective_qty") // 瑕疵累计（不入库）
+  costFen         Int      @default(0) @map("cost_fen")
+  sort            Int      @default(0)
+  createdAt       DateTime @default(now()) @map("created_at")
+  updatedAt       DateTime @updatedAt @map("updated_at")
+
+  purchaseOrder PurchaseOrder        @relation(fields: [purchaseOrderId], references: [id], onDelete: Cascade)
+  line          PurchaseOrderLine    @relation(fields: [lineId], references: [id], onDelete: Cascade)
+  sku           ProductSku?          @relation("PurchaseOrderItems", fields: [skuId], references: [id], onDelete: SetNull)
+  receiptItems  PurchaseReceiptItem[]
+
+  @@index([purchaseOrderId])
+  @@index([lineId])
+  @@index([skuId])
+  @@index([styleNo, color, size])
+  @@map("purchase_order_items")
+}
+
+/// 采购入库批次：每次「完成入库」一条，作为 PURCHASE_IN 库存流水的 sourceId。
+model PurchaseReceipt {
+  id              String   @id @default(cuid())
+  receiptNo       String   @unique @map("receipt_no")
+  purchaseOrderId String   @map("purchase_order_id")
+  operatorId      String?  @map("operator_id")
+  remark          String?
+  createdAt       DateTime @default(now()) @map("created_at")
+
+  purchaseOrder PurchaseOrder         @relation(fields: [purchaseOrderId], references: [id], onDelete: Cascade)
+  items         PurchaseReceiptItem[]
+
+  @@index([purchaseOrderId])
+  @@index([createdAt])
+  @@map("purchase_receipts")
+}
+
+/// 采购入库批次明细：实收入库数与瑕疵数；瑕疵不入库。
+model PurchaseReceiptItem {
+  id                  String   @id @default(cuid())
+  receiptId           String   @map("receipt_id")
+  purchaseOrderItemId String   @map("purchase_order_item_id")
+  skuId               String?  @map("sku_id")
+  quantity            Int      @default(0) // 实收入库数
+  defectiveQty        Int      @default(0) @map("defective_qty") // 瑕疵数
+  defectReason        String?  @map("defect_reason")
+  photoUrl            String?  @map("photo_url")
+  isOverage           Boolean  @default(false) @map("is_overage") // 超应到数量，标多收给总部确认
+  createdAt           DateTime @default(now()) @map("created_at")
+
+  receipt           PurchaseReceipt   @relation(fields: [receiptId], references: [id], onDelete: Cascade)
+  purchaseOrderItem PurchaseOrderItem @relation(fields: [purchaseOrderItemId], references: [id], onDelete: Cascade)
+
+  @@index([receiptId])
+  @@index([purchaseOrderItemId])
+  @@map("purchase_receipt_items")
+}
+
+/// 价签打印记录：每打一次记一条（重打同样记录）。
+model PrintJob {
+  id         String   @id @default(cuid())
+  skuId      String   @map("sku_id")
+  quantity   Int
+  template   String   @default("40x30")
+  printer    String?
+  operatorId String?  @map("operator_id")
+  remark     String?
+  createdAt  DateTime @default(now()) @map("created_at")
+
+  sku ProductSku @relation("PrintJobs", fields: [skuId], references: [id], onDelete: Cascade)
+
+  @@index([skuId, createdAt])
+  @@index([createdAt])
+  @@map("print_jobs")
 }

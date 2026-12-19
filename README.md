@@ -16,23 +16,23 @@
 
 ## 五个入口
 
-| 入口 | 谁用 | 干什么 | 状态 |
-| --- | --- | --- | --- |
-| 员工端小程序 | 采购员、库管、店长、店员 | 采购、验货、收货、扫码开单、回访 | 待建 |
-| 顾客小程序 | 顾客 | 逛、买、查订单、填偏好 | 已有（商城） |
-| 管理后台 | 总部、老板 | 定价、调货、看数 | 已有（加零售菜单） |
-| 企微侧边栏 | 店员 | 和顾客聊，旁边有副驾 | 已有 |
-| 企微客服 AI | 顾客 | 被动接待、查单 | 已有 |
+| 入口         | 谁用                     | 干什么                           | 状态               |
+| ------------ | ------------------------ | -------------------------------- | ------------------ |
+| 员工端小程序 | 采购员、库管、店长、店员 | 采购、验货、收货、扫码开单、回访 | 待建               |
+| 顾客小程序   | 顾客                     | 逛、买、查订单、填偏好           | 已有（商城）       |
+| 管理后台     | 总部、老板               | 定价、调货、看数                 | 已有（加零售菜单） |
+| 企微侧边栏   | 店员                     | 和顾客聊，旁边有副驾             | 已有               |
+| 企微客服 AI  | 顾客                     | 被动接待、查单                   | 已有               |
 
 ## 技术栈
 
-| 端 | 技术 |
-| --- | --- |
-| **Backend** | NestJS + tRPC + Prisma + PostgreSQL + Redis |
+| 端           | 技术                                         |
+| ------------ | -------------------------------------------- |
+| **Backend**  | NestJS + tRPC + Prisma + PostgreSQL + Redis  |
 | **Admin UI** | React 18 + Refine + Ant Design + tRPC Client |
-| **Miniapp** | uni-app + Vue 3 + TypeScript |
-| **Sidebar** | Vite + React（企微 JS-SDK，@wecom/jssdk） |
-| **Monorepo** | pnpm Workspace |
+| **Miniapp**  | uni-app + Vue 3 + TypeScript                 |
+| **Sidebar**  | Vite + React（企微 JS-SDK，@wecom/jssdk）    |
+| **Monorepo** | pnpm Workspace                               |
 
 ## 目录结构
 
@@ -74,15 +74,15 @@ pnpm dev                      # 启动 API + Admin + Miniapp
 
 ## 文档
 
-| 文档 | 内容 |
-| --- | --- |
-| `docs/apparel/assessment.md` | 服装线整体方案（复用边界、数据模型、分期、决策） |
-| `docs/apparel/product-plan.md` | 产品逻辑、角色、场景与 AI 分工 |
-| `docs/apparel/implementation-plan.md` | 实施计划（M0/M1 落地清单） |
-| `docs/ROADMAP.md` | 路线图与进度台账 |
-| `docs/product/prd.md` | 产品定义（上游如故基线；服装线差异以上面三份为准） |
-| `docs/ops/deployment.md` | 部署指南（Docker + 检查清单） |
-| `CLAUDE.md` / `AGENTS.md` | AI 辅助开发的工程规范 |
+| 文档                                  | 内容                                               |
+| ------------------------------------- | -------------------------------------------------- |
+| `docs/apparel/assessment.md`          | 服装线整体方案（复用边界、数据模型、分期、决策）   |
+| `docs/apparel/product-plan.md`        | 产品逻辑、角色、场景与 AI 分工                     |
+| `docs/apparel/implementation-plan.md` | 实施计划（M0/M1 落地清单）                         |
+| `docs/ROADMAP.md`                     | 路线图与进度台账                                   |
+| `docs/product/prd.md`                 | 产品定义（上游如故基线；服装线差异以上面三份为准） |
+| `docs/ops/deployment.md`              | 部署指南（Docker + 检查清单）                      |
+| `CLAUDE.md` / `AGENTS.md`             | AI 辅助开发的工程规范                              |
 
 ## 架构要点
 
