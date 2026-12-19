@@ -4,6 +4,10 @@ import { PrismaService } from '../prisma/prisma.service';
 import { FileStorageService } from '../shared/services/file-storage.service';
 import { OrderService } from '../modules/product/services/order.service';
 import { StockService } from '../modules/retail/services/stock.service';
+import { PurchaseService } from '../modules/retail/services/purchase.service';
+import { PurchaseRecognitionService } from '../modules/retail/services/purchase-recognition.service';
+import { PricingService } from '../modules/retail/services/pricing.service';
+import { LabelService } from '../modules/retail/services/label.service';
 import { WechatPayService } from '../modules/payment/services/wechat-pay.service';
 import { WechatKfApiService } from '../modules/wechat-kf/services/kf-api.service';
 import { WechatService } from '../modules/wechat/wechat.service';
@@ -41,6 +45,10 @@ let prismaServiceInstance: PrismaService | null = null;
 let fileStorageServiceInstance: FileStorageService | null = null;
 let orderServiceInstance: OrderService | null = null;
 let stockServiceInstance: StockService | null = null;
+let purchaseServiceInstance: PurchaseService | null = null;
+let purchaseRecognitionServiceInstance: PurchaseRecognitionService | null = null;
+let pricingServiceInstance: PricingService | null = null;
+let labelServiceInstance: LabelService | null = null;
 let wechatPayServiceInstance: WechatPayService | null = null;
 let pointsServiceInstance: PointsService | null = null;
 let membershipServiceInstance: MembershipService | null = null;
@@ -87,6 +95,52 @@ export const getStockService = (): StockService => {
     throw new Error('StockService 未注册（应在 main.ts 启动时通过 setStockService 注入）');
   }
   return stockServiceInstance;
+};
+
+export const setPurchaseService = (service: PurchaseService) => {
+  purchaseServiceInstance = service;
+};
+
+export const getPurchaseService = (): PurchaseService => {
+  if (!purchaseServiceInstance) {
+    throw new Error('PurchaseService 未注册（应在 main.ts 启动时通过 setPurchaseService 注入）');
+  }
+  return purchaseServiceInstance;
+};
+
+export const setPurchaseRecognitionService = (service: PurchaseRecognitionService) => {
+  purchaseRecognitionServiceInstance = service;
+};
+
+export const getPurchaseRecognitionService = (): PurchaseRecognitionService => {
+  if (!purchaseRecognitionServiceInstance) {
+    throw new Error(
+      'PurchaseRecognitionService 未注册（应在 main.ts 启动时通过 setPurchaseRecognitionService 注入）',
+    );
+  }
+  return purchaseRecognitionServiceInstance;
+};
+
+export const setPricingService = (service: PricingService) => {
+  pricingServiceInstance = service;
+};
+
+export const getPricingService = (): PricingService => {
+  if (!pricingServiceInstance) {
+    throw new Error('PricingService 未注册（应在 main.ts 启动时通过 setPricingService 注入）');
+  }
+  return pricingServiceInstance;
+};
+
+export const setLabelService = (service: LabelService) => {
+  labelServiceInstance = service;
+};
+
+export const getLabelService = (): LabelService => {
+  if (!labelServiceInstance) {
+    throw new Error('LabelService 未注册（应在 main.ts 启动时通过 setLabelService 注入）');
+  }
+  return labelServiceInstance;
 };
 
 export const setCopilotTaskService = (service: CopilotTaskService) => {

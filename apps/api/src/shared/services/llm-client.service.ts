@@ -120,8 +120,8 @@ export interface LlmChatParams {
 export type LlmThinkingParam = { type: 'enabled' | 'disabled' } | null;
 
 export interface LlmChatJsonParams {
-  /** 完整消息数组（含 system 首条），由调用方组装（如 KF 的 buildChatMessages 产物） */
-  messages: Array<{ role: string; content: string }>;
+  /** 完整消息数组（含 system 首条），由调用方组装（如 KF 的 buildChatMessages 产物）；content 支持视觉模型的多段数组 */
+  messages: Array<{ role: string; content: string | Array<Record<string, unknown>> }>;
   model?: string;
   temperature?: number;
   maxTokens?: number;
@@ -129,6 +129,22 @@ export interface LlmChatJsonParams {
   apiUrl?: string;
   apiKey?: string;
   /** null/省略 = 不发 thinking 字段（跟随模型默认） */
+  thinkingParam?: LlmThinkingParam;
+  trace?: LlmCallTrace;
+}
+
+/** 视觉 JSON 识别入参：图片以 Data URI 嵌入 OpenAI 兼容 image_url 内容段 */
+export interface LlmChatJsonVisionParams {
+  systemPrompt: string;
+  userContent: string;
+  /** data:image/...;base64,... */
+  imageDataUrl: string;
+  model?: string;
+  temperature?: number;
+  maxTokens?: number;
+  timeoutMs?: number;
+  apiUrl?: string;
+  apiKey?: string;
   thinkingParam?: LlmThinkingParam;
   trace?: LlmCallTrace;
 }
@@ -292,6 +308,34 @@ export class LlmClientService {
       responseFormat: { type: 'json_object' },
     });
     return extractJsonPayload(content);
+  }
+
+  /**
+   * 视觉 JSON 单次调用：复用 chatJson 的 JSON mode / 清洗 / 埋点；消息 content 用
+   * OpenAI 兼容多段数组（text + image_url Data URI），供采购单图片识别等场景。
+   * 模型需支持视觉输入（由平台参数或调用方指定）。
+   */
+  async chatJsonVision(params: LlmChatJsonVisionParams): Promise<string> {
+    return this.chatJson({
+      model: params.model,
+      temperature: params.temperature,
+      maxTokens: params.maxTokens,
+      timeoutMs: params.timeoutMs,
+      apiUrl: params.apiUrl,
+      apiKey: params.apiKey,
+      thinkingParam: params.thinkingParam,
+      trace: params.trace,
+      messages: [
+        { role: 'system', content: params.systemPrompt },
+        {
+          role: 'user',
+          content: [
+            { type: 'text', text: params.userContent },
+            { type: 'image_url', image_url: { url: params.imageDataUrl } },
+          ],
+        },
+      ],
+    });
   }
 
   /**
@@ -787,7 +831,7 @@ export class LlmClientService {
 
   /** 所有非流式 /chat/completions 调用的单源：鉴权 / 超时 / 错误收敛 */
   private async complete(opts: {
-    messages: Array<{ role: string; content: string }>;
+    messages: Array<{ role: string; content: string | Array<Record<string, unknown>> }>;
     model?: string;
     temperature?: number;
     maxTokens?: number;

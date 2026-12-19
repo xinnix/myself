@@ -275,6 +275,55 @@ async function main() {
       }),
     ),
 
+    // Purchase 采购单（M2：草稿/校对/提交/收货/关单）
+    ...['read', 'create', 'update'].map((action) =>
+      prisma.permission.upsert({
+        where: { resource_action: { resource: 'purchase', action } },
+        update: {},
+        create: {
+          resource: 'purchase',
+          action,
+          description: {
+            read: '查看采购单',
+            create: '新建 / 识别采购单',
+            update: '校对 / 提交 / 验货入库 / 关单',
+          }[action],
+        },
+      }),
+    ),
+
+    // Pricing 待定价（M2：建议价/批量定价/SKU 调价/上架）
+    ...['read', 'update'].map((action) =>
+      prisma.permission.upsert({
+        where: { resource_action: { resource: 'pricing', action } },
+        update: {},
+        create: {
+          resource: 'pricing',
+          action,
+          description: {
+            read: '查看待定价 / 已定价',
+            update: '定价 / SKU 调价 / 上架',
+          }[action],
+        },
+      }),
+    ),
+
+    // Label 价签打印（M2：预览 + 打印记录）
+    ...['read', 'create'].map((action) =>
+      prisma.permission.upsert({
+        where: { resource_action: { resource: 'label', action } },
+        update: {},
+        create: {
+          resource: 'label',
+          action,
+          description: {
+            read: '预览价签',
+            create: '打印价签（记打印记录）',
+          }[action],
+        },
+      }),
+    ),
+
     // 看板（经营看板 = 老板看结果；运营看板 = 运营看效率，含 LLM 成本）
     prisma.permission.upsert({
       where: { resource_action: { resource: 'insight', action: 'read' } },

@@ -303,3 +303,13 @@ export type StockMovementType = z.infer<typeof StockMovementTypeEnum>;
 
 export const StockSourceTypeEnum = z.enum(['ORDER', 'TRANSFER', 'STOCKTAKE', 'IMPORT', 'PURCHASE']);
 export type StockSourceType = z.infer<typeof StockSourceTypeEnum>;
+
+export const PurchaseOrderStatusEnum = z.enum([
+  'DRAFT',
+  'SUBMITTED',
+  'PARTIAL',
+  'RECEIVED',
+  'CLOSED',
+  'CANCELLED',
+]);
+export type PurchaseOrderStatus = z.infer<typeof PurchaseOrderStatusEnum>;
