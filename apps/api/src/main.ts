@@ -14,6 +14,9 @@ import { PurchaseService } from './modules/retail/services/purchase.service';
 import { PurchaseRecognitionService } from './modules/retail/services/purchase-recognition.service';
 import { PricingService } from './modules/retail/services/pricing.service';
 import { LabelService } from './modules/retail/services/label.service';
+import { TransferService } from './modules/retail/services/transfer.service';
+import { PerformanceService } from './modules/retail/services/performance.service';
+import { StaffService } from './modules/retail/services/staff.service';
 import { WechatPayService } from './modules/payment/services/wechat-pay.service';
 import { WechatKfApiService } from './modules/wechat-kf/services/kf-api.service';
 import { WechatService } from './modules/wechat/wechat.service';
@@ -35,6 +38,9 @@ import {
   setPurchaseRecognitionService,
   setPricingService,
   setLabelService,
+  setTransferService,
+  setPerformanceService,
+  setStaffService,
   setWechatPayService,
   setWechatKfApiService,
   setWechatService,
@@ -195,6 +201,9 @@ async function bootstrap() {
   setPurchaseRecognitionService(app.get(PurchaseRecognitionService));
   setPricingService(app.get(PricingService));
   setLabelService(app.get(LabelService));
+  setTransferService(app.get(TransferService));
+  setPerformanceService(app.get(PerformanceService));
+  setStaffService(app.get(StaffService));
   setWechatPayService(app.get(WechatPayService));
   setWechatKfApiService(app.get(WechatKfApiService));
   setWechatService(app.get(WechatService));
