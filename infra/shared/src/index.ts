@@ -730,6 +730,117 @@ export const RecordPrintJobsSchema = z.object({
 export type RecordPrintJobsInput = z.infer<typeof RecordPrintJobsSchema>;
 
 // ============================================
+// M3 调拨与门店销售
+// ============================================
+
+export const TransferStatusSchema = z.enum([
+  'DRAFT',
+  'PICKING',
+  'SHIPPED',
+  'RECEIVED',
+  'CLOSED',
+  'CANCELLED',
+]);
+export type TransferStatusValue = z.infer<typeof TransferStatusSchema>;
+
+export const TransferItemInputSchema = z.object({
+  skuId: z.string().min(1, 'SKU 不能为空'),
+  plannedQty: z.number().int().positive('计划数量必须大于 0'),
+});
+export type TransferItemInput = z.infer<typeof TransferItemInputSchema>;
+
+export const CreateTransferSchema = z.object({
+  fromLocationId: z.string().min(1).optional(),
+  toLocationId: z.string().min(1, '请选择调入门店'),
+  remark: z.string().trim().max(500).optional().nullable(),
+  items: z.array(TransferItemInputSchema).min(1, '至少添加一个 SKU'),
+});
+export type CreateTransferInput = z.infer<typeof CreateTransferSchema>;
+
+export const SetTransferPickedSchema = z.object({
+  itemId: z.string().min(1),
+  pickedQty: z.number().int().min(0, '已拣数量不能为负'),
+});
+export type SetTransferPickedInput = z.infer<typeof SetTransferPickedSchema>;
+
+export const ReceiveTransferItemInputSchema = z.object({
+  itemId: z.string().min(1),
+  receivedQty: z.number().int().min(0, '实收数量不能为负'),
+  differenceReason: z.string().trim().max(200).optional().nullable(),
+});
+export type ReceiveTransferItemInput = z.infer<typeof ReceiveTransferItemInputSchema>;
+
+export const ReceiveTransferSchema = z.object({
+  remark: z.string().trim().max(200).optional().nullable(),
+  items: z.array(ReceiveTransferItemInputSchema).min(1, '至少填写一行实收数量'),
+});
+export type ReceiveTransferInput = z.infer<typeof ReceiveTransferSchema>;
+
+export const GetPerformanceSchema = z.object({
+  startDate: z.string().optional(),
+  endDate: z.string().optional(),
+  storeId: z.string().optional(),
+  employeeId: z.string().optional(),
+});
+export type GetPerformanceInput = z.infer<typeof GetPerformanceSchema>;
+
+export const CreateStaffInviteSchema = z.object({
+  employeeId: z.string().min(1, '请选择员工'),
+  storeId: z.string().min(1).nullable().optional(),
+  expiresInHours: z
+    .number()
+    .int()
+    .min(1)
+    .max(24 * 30)
+    .optional()
+    .default(24),
+});
+export type CreateStaffInviteInput = z.infer<typeof CreateStaffInviteSchema>;
+
+export const CreateStaffEmployeeSchema = z.object({
+  name: z.string().trim().min(1, '姓名不能为空').max(50),
+  title: z.string().trim().max(50).optional().nullable(),
+  storeId: z.string().min(1).nullable().optional(),
+});
+export type CreateStaffEmployeeInput = z.infer<typeof CreateStaffEmployeeSchema>;
+
+export const UpdateStaffStoreSchema = z.object({
+  employeeId: z.string().min(1),
+  storeId: z.string().min(1).nullable(),
+});
+export type UpdateStaffStoreInput = z.infer<typeof UpdateStaffStoreSchema>;
+
+export const StaffRedeemSchema = z.object({
+  code: z.string().trim().min(1, '请输入邀请码').max(32),
+  wxCode: z.string().min(1).optional(),
+  devOpenid: z.string().trim().min(3).max(64).optional(),
+});
+export type StaffRedeemInput = z.infer<typeof StaffRedeemSchema>;
+
+export const StaffLoginSchema = z.object({
+  wxCode: z.string().min(1).optional(),
+  devOpenid: z.string().trim().min(3).max(64).optional(),
+});
+export type StaffLoginInput = z.infer<typeof StaffLoginSchema>;
+
+export const StaffOrderItemSchema = z.object({
+  skuCode: z.string().trim().min(1, '吊牌码不能为空').max(120),
+  quantity: z.number().int().min(1).max(99).optional().default(1),
+});
+export type StaffOrderItemInput = z.infer<typeof StaffOrderItemSchema>;
+
+export const CreateStaffOrderSchema = z.object({
+  items: z.array(StaffOrderItemSchema).min(1, '请先扫码添加商品').max(10),
+});
+export type CreateStaffOrderInput = z.infer<typeof CreateStaffOrderSchema>;
+
+export const StaffOfflinePaySchema = z.object({
+  method: z.enum(['CASH', 'ALIPAY']),
+  receivedAmountFen: z.number().int().min(0).optional(),
+});
+export type StaffOfflinePayInput = z.infer<typeof StaffOfflinePaySchema>;
+
+// ============================================
 // Article Schemas（资讯内容）
 // ============================================
 
@@ -1625,7 +1736,8 @@ export const CreateEmployeeSchema = z.object({
   bio: z.string().max(500).optional(),
   avatar: z.string().optional(),
   skills: z.string().max(200, '技能标签不能超过 200 字').optional(),
-  wecomUserid: z.string().min(1, '企微 userid 不能为空').max(64),
+  wecomUserid: z.string().min(1, '企微 userid 不能为空').max(64).optional(),
+  storeId: z.string().min(1).nullable().optional(),
   sort: z.number().int().optional().default(0),
   isActive: z.boolean().optional().default(true),
 });
@@ -1636,7 +1748,8 @@ export const UpdateEmployeeSchema = z.object({
   bio: z.string().max(500).nullable().optional(),
   avatar: z.string().nullable().optional(),
   skills: z.string().max(200).nullable().optional(),
-  wecomUserid: z.string().min(1).max(64).optional(),
+  wecomUserid: z.string().min(1).max(64).nullable().optional(),
+  storeId: z.string().min(1).nullable().optional(),
   sort: z.number().int().optional(),
   isActive: z.boolean().optional(),
   /** 承接上限（ACTIVE 分配数），null=不限 */

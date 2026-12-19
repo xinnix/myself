@@ -77,6 +77,8 @@ model Admin {
   campaignCreatedBy             Campaign[]             @relation("CampaignCreatedBy")
   campaignUpdatedBy             Campaign[]             @relation("CampaignUpdatedBy")
   storeCreatedBy                Store[]                @relation("StoreCreatedBy")
+  staffInvitesCreatedBy         StaffInvite[]          @relation("StaffInviteCreatedBy")
+  stockTransfersCreatedBy       StockTransfer[]        @relation("StockTransferCreatedBy")
   marketingStrategyCreatedBy    MarketingStrategy[]    @relation("MarketingStrategyCreatedBy")
   marketingStrategyUpdatedBy    MarketingStrategy[]    @relation("MarketingStrategyUpdatedBy")
   serviceScenarioUpdatedBy      ServiceScenario[]      @relation("ServiceScenarioUpdatedBy")
@@ -1124,6 +1126,10 @@ model Store {
   orders         Order[]
   stockBalances  StockBalance[]  @relation("StoreStockBalances")
   stockMovements StockMovement[] @relation("StoreStockMovements")
+  employees      Employee[]      @relation("StoreEmployees")
+  staffInvites   StaffInvite[]   @relation("StaffInviteStore")
+  transfersFrom  StockTransfer[] @relation("StockTransferFrom")
+  transfersTo    StockTransfer[] @relation("StockTransferTo")
 
   @@index([status])
   @@index([deletedAt])
@@ -1134,52 +1140,57 @@ model Store {
 // 订单模型 (Order)
 // ============================================
 model Order {
-  id                       String      @id @default(cuid())
-  orderNo                  String      @unique @map("order_no")
-  source                   OrderSource @default(KF_SESSION)
-  contactId                String?     @map("contact_id") // 可空：小程序自主下单无客服 Contact
-  userId                   String?     @map("user_id") // 小程序下单用户
-  productId                String?     @map("product_id") // 可空：积分兑换单无现金商品
-  giftId                   String?     @map("gift_id") // 积分兑换的礼品
-  couponId                 String?     @unique @map("coupon_id") // 兑换卡核销（COUPON_REDEEM 单必填）
-  sessionId                String?     @map("session_id")
-  storeId                  String?     @map("store_id") // 门店单归属（source=STORE 时必填，收银台开单）
-  quantity                 Int         @default(1)
-  unitPriceFen             Int         @map("unit_price_fen")
-  totalAmountFen           Int         @map("total_amount_fen")
-  pointsCost               Int?        @map("points_cost") // 积分兑换消耗积分（POINTS_REDEEM 单必填）
-  status                   OrderStatus @default(PENDING)
+  id                       String                @id @default(cuid())
+  orderNo                  String                @unique @map("order_no")
+  source                   OrderSource           @default(KF_SESSION)
+  contactId                String?               @map("contact_id") // 可空：小程序自主下单无客服 Contact
+  userId                   String?               @map("user_id") // 小程序下单用户
+  productId                String?               @map("product_id") // 可空：积分兑换单无现金商品
+  giftId                   String?               @map("gift_id") // 积分兑换的礼品
+  couponId                 String?               @unique @map("coupon_id") // 兑换卡核销（COUPON_REDEEM 单必填）
+  sessionId                String?               @map("session_id")
+  storeId                  String?               @map("store_id") // 门店单归属（source=STORE 时必填，收银台开单）
+  salesEmployeeId          String?               @map("sales_employee_id") // 销售员工（业绩只认扫码开单的人）
+  offlinePaymentMethod     OfflinePaymentMethod? @map("offline_payment_method") // 线下收款方式（D1）
+  offlineReceivedAmountFen Int?                  @map("offline_received_amount_fen") // 线下收款登记实收（分）
+  quantity                 Int                   @default(1)
+  unitPriceFen             Int                   @map("unit_price_fen")
+  totalAmountFen           Int                   @map("total_amount_fen")
+  pointsCost               Int?                  @map("points_cost") // 积分兑换消耗积分（POINTS_REDEEM 单必填）
+  status                   OrderStatus           @default(PENDING)
   addressSnapshot          Json? // 下单时收货地址快照（防地址后续被改）
-  shipCompany              String?     @map("ship_company") // 物流公司名称（展示用，SHIPPED 后填写）
-  shipCompanyCode          String?     @map("ship_company_code") // 微信运力编码 delivery_id（如 ZTO，上报微信用）
-  shipNo                   String?     @map("ship_no") // 物流单号
-  shippedAt                DateTime?   @map("shipped_at") // 发货时间
-  wechatShippingUploadedAt DateTime?   @map("wechat_shipping_uploaded_at") // 发货信息上报微信成功时间
-  wechatShippingError      String?     @map("wechat_shipping_error") // 上报失败原因（可重试）
-  confirmedAt              DateTime?   @map("confirmed_at") // 确认收货时间
-  expireAt                 DateTime?   @map("expire_at") // 支付截止时间（超时关单用）
-  paidAt                   DateTime?   @map("paid_at")
-  paidTransactionId        String?     @map("paid_transaction_id")
-  refundedAt               DateTime?   @map("refunded_at")
-  refundAmountFen          Int?        @map("refund_amount_fen")
-  refundReason             String?     @map("refund_reason")
+  shipCompany              String?               @map("ship_company") // 物流公司名称（展示用，SHIPPED 后填写）
+  shipCompanyCode          String?               @map("ship_company_code") // 微信运力编码 delivery_id（如 ZTO，上报微信用）
+  shipNo                   String?               @map("ship_no") // 物流单号
+  shippedAt                DateTime?             @map("shipped_at") // 发货时间
+  wechatShippingUploadedAt DateTime?             @map("wechat_shipping_uploaded_at") // 发货信息上报微信成功时间
+  wechatShippingError      String?               @map("wechat_shipping_error") // 上报失败原因（可重试）
+  confirmedAt              DateTime?             @map("confirmed_at") // 确认收货时间
+  expireAt                 DateTime?             @map("expire_at") // 支付截止时间（超时关单用）
+  paidAt                   DateTime?             @map("paid_at")
+  paidTransactionId        String?               @map("paid_transaction_id")
+  refundedAt               DateTime?             @map("refunded_at")
+  refundAmountFen          Int?                  @map("refund_amount_fen")
+  refundReason             String?               @map("refund_reason")
   metadata                 Json?
-  createdById              String?     @map("created_by_id")
-  createdAt                DateTime    @default(now()) @map("created_at")
-  updatedAt                DateTime    @updatedAt @map("updated_at")
+  createdById              String?               @map("created_by_id")
+  createdAt                DateTime              @default(now()) @map("created_at")
+  updatedAt                DateTime              @updatedAt @map("updated_at")
 
-  contact Contact?             @relation(fields: [contactId], references: [id])
-  user    User?                @relation(fields: [userId], references: [id])
-  product Product?             @relation(fields: [productId], references: [id])
-  gift    Gift?                @relation(fields: [giftId], references: [id])
-  coupon  Coupon?              @relation(fields: [couponId], references: [id])
-  session ConversationSession? @relation(fields: [sessionId], references: [id])
-  store   Store?               @relation(fields: [storeId], references: [id], onDelete: SetNull)
-  items   OrderItem[]
+  contact       Contact?             @relation(fields: [contactId], references: [id])
+  user          User?                @relation(fields: [userId], references: [id])
+  product       Product?             @relation(fields: [productId], references: [id])
+  gift          Gift?                @relation(fields: [giftId], references: [id])
+  coupon        Coupon?              @relation(fields: [couponId], references: [id])
+  session       ConversationSession? @relation(fields: [sessionId], references: [id])
+  store         Store?               @relation(fields: [storeId], references: [id], onDelete: SetNull)
+  salesEmployee Employee?            @relation("OrderSalesEmployee", fields: [salesEmployeeId], references: [id], onDelete: SetNull)
+  items         OrderItem[]
 
   @@index([contactId])
   @@index([userId])
   @@index([storeId])
+  @@index([salesEmployeeId])
   @@index([productId])
   @@index([giftId])
   @@index([status])
@@ -1304,32 +1315,39 @@ model LiveCode {
 // qrUrl / contactWayConfigId：首次被小程序查询时自动生成企微「联系我」活码并落库（lazy 缓存）
 // ============================================
 model Employee {
-  id                 String   @id @default(cuid())
+  id                 String    @id @default(cuid())
   name               String // 姓名
   title              String? // 职务（如「资深销售顾问」）
-  bio                String?  @db.Text // 一句话简介
+  bio                String?   @db.Text // 一句话简介
   avatar             String? // 头像 URL（管理端上传）
   skills             String? // 技能标签（逗号分隔，如「售后,退换货」），客服升级按意图匹配顾问
-  wecomUserid        String   @unique @map("wecom_userid") // 企微成员 userid，生成「联系我」二维码的依据
-  qrUrl              String?  @map("qr_url") // 活码二维码 URL（lazy 生成后缓存）
-  contactWayConfigId String?  @map("contact_way_config_id") // 企微 contact_way config_id（scene=2 二维码）
+  // M3 D2 兜底：未用企微时可无 wecomUserid，改用 wechatOpenid（邀请码绑定员工本人微信）
+  wecomUserid        String?   @unique @map("wecom_userid") // 企微成员 userid，生成「联系我」二维码的依据
+  storeId            String?   @map("store_id") // 所属门店/总仓（D2 数据范围：店员只看本店）
+  wechatOpenid       String?   @unique @map("wechat_openid") // 兜底身份：员工微信绑定后的 openid
+  boundAt            DateTime? @map("bound_at") // 微信绑定完成时间
+  qrUrl              String?   @map("qr_url") // 活码二维码 URL（lazy 生成后缓存）
+  contactWayConfigId String?   @map("contact_way_config_id") // 企微 contact_way config_id（scene=2 二维码）
   // scene=1「在小程序中联系」型 config_id，即小程序「联系我」插件的 plugid（lazy 生成后缓存）
-  pluginConfigId     String?  @map("plugin_config_id")
-  sort               Int      @default(0)
-  isActive           Boolean  @default(true)
+  pluginConfigId     String?   @map("plugin_config_id")
+  sort               Int       @default(0)
+  isActive           Boolean   @default(true)
   // 承接上限（ACTIVE 分配数），null=不限；达上限后移出分配候选池（不影响存量客户）
-  maxActiveCustomers Int?     @map("max_active_customers")
+  maxActiveCustomers Int?      @map("max_active_customers")
   // 是否接新客：false 仅暂停新分配，存量客户不受影响（与 isActive=停用的语义不同）
-  acceptingNew       Boolean  @default(true) @map("accepting_new")
-  createdById        String?  @map("created_by_id")
-  updatedById        String?  @map("updated_by_id")
-  createdAt          DateTime @default(now()) @map("created_at")
-  updatedAt          DateTime @updatedAt @map("updated_at")
+  acceptingNew       Boolean   @default(true) @map("accepting_new")
+  createdById        String?   @map("created_by_id")
+  updatedById        String?   @map("updated_by_id")
+  createdAt          DateTime  @default(now()) @map("created_at")
+  updatedAt          DateTime  @updatedAt @map("updated_at")
 
   createdBy Admin? @relation("EmployeeCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
   updatedBy Admin? @relation("EmployeeUpdatedBy", fields: [updatedById], references: [id], onDelete: SetNull)
+  store     Store? @relation("StoreEmployees", fields: [storeId], references: [id], onDelete: SetNull)
 
   ownedContacts        Contact[] // 归属客户（加好友事件自动首属；admin 可改派）
+  salesOrders          Order[]             @relation("OrderSalesEmployee")
+  staffInvites         StaffInvite[]       @relation("StaffInviteEmployee")
   assignedTasks        CopilotTask[]       @relation("CopilotTaskAssignee") // 派单的销售任务
   assignedContentTasks ContentTask[]       @relation("ContentTaskAssignee") // 派单的内容任务（F10 P2）
   advisorAssignments   AdvisorAssignment[] // 专属顾问分配单（客户-顾问关系）
@@ -2410,6 +2428,7 @@ model ProductSku {
   cartItems          CartItem[]
   purchaseOrderItems PurchaseOrderItem[] @relation("PurchaseOrderItems")
   printJobs          PrintJob[]          @relation("PrintJobs")
+  transferItems      StockTransferItem[] @relation("StockTransferItems")
 
   @@unique([productId, color, size])
   @@index([productId])
@@ -2463,7 +2482,6 @@ model StockMovement {
   @@map("stock_movements")
 }
 
-
 // ============================================
 // 服装线零售 (Retail) —— M2 采购闭环
 // 方案：docs/apparel/assessment.md §5；实施计划 §3
@@ -2501,8 +2519,8 @@ model PurchaseOrder {
   createdAt       DateTime            @default(now()) @map("created_at")
   updatedAt       DateTime            @updatedAt @map("updated_at")
 
-  createdBy Admin?                @relation("PurchaseOrderCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
-  updatedBy Admin?                @relation("PurchaseOrderUpdatedBy", fields: [updatedById], references: [id], onDelete: SetNull)
+  createdBy Admin?              @relation("PurchaseOrderCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+  updatedBy Admin?              @relation("PurchaseOrderUpdatedBy", fields: [updatedById], references: [id], onDelete: SetNull)
   lines     PurchaseOrderLine[]
   items     PurchaseOrderItem[]
   receipts  PurchaseReceipt[]
@@ -2555,9 +2573,9 @@ model PurchaseOrderItem {
   createdAt       DateTime @default(now()) @map("created_at")
   updatedAt       DateTime @updatedAt @map("updated_at")
 
-  purchaseOrder PurchaseOrder        @relation(fields: [purchaseOrderId], references: [id], onDelete: Cascade)
-  line          PurchaseOrderLine    @relation(fields: [lineId], references: [id], onDelete: Cascade)
-  sku           ProductSku?          @relation("PurchaseOrderItems", fields: [skuId], references: [id], onDelete: SetNull)
+  purchaseOrder PurchaseOrder         @relation(fields: [purchaseOrderId], references: [id], onDelete: Cascade)
+  line          PurchaseOrderLine     @relation(fields: [lineId], references: [id], onDelete: Cascade)
+  sku           ProductSku?           @relation("PurchaseOrderItems", fields: [skuId], references: [id], onDelete: SetNull)
   receiptItems  PurchaseReceiptItem[]
 
   @@index([purchaseOrderId])
@@ -2621,4 +2639,105 @@ model PrintJob {
   @@index([skuId, createdAt])
   @@index([createdAt])
   @@map("print_jobs")
+}
+
+// ============================================
+// 服装线零售 (Retail) —— M3 调拨与门店销售
+// 方案：docs/apparel/assessment.md §6.3–6.5；实施计划 M3
+// ============================================
+
+enum TransferStatus {
+  DRAFT // 草稿：总部/门店建单
+  PICKING // 拣货中：库房扫吊牌逐件勾选
+  SHIPPED // 已发货：总仓已扣、门店未加（在途）
+  RECEIVED // 已收货：门店确认后入账，差异挂总部
+  CLOSED // 已结案
+  CANCELLED // 已取消（未发货前）
+}
+
+enum OfflinePaymentMethod {
+  CASH // 现金
+  ALIPAY // 支付宝
+}
+
+/// 调拨发货单：总仓 → 门店。发货时总仓减（TRANSFER_OUT），收货确认后门店加（TRANSFER_IN）。
+model StockTransfer {
+  id             String         @id @default(cuid())
+  transferNo     String         @unique @map("transfer_no")
+  status         TransferStatus @default(DRAFT)
+  fromLocationId String         @map("from_location_id") // 总仓 Store.id
+  toLocationId   String         @map("to_location_id") // 门店 Store.id
+  remark         String?
+  createdById    String?        @map("created_by_id")
+  shippedById    String?        @map("shipped_by_id")
+  shippedByType  String?        @map("shipped_by_type") // ADMIN / EMPLOYEE
+  shippedAt      DateTime?      @map("shipped_at")
+  receivedById   String?        @map("received_by_id")
+  receivedByType String?        @map("received_by_type") // ADMIN / EMPLOYEE
+  receivedAt     DateTime?      @map("received_at")
+  closedAt       DateTime?      @map("closed_at")
+  cancelledAt    DateTime?      @map("cancelled_at")
+  createdAt      DateTime       @default(now()) @map("created_at")
+  updatedAt      DateTime       @updatedAt @map("updated_at")
+
+  createdBy    Admin?              @relation("StockTransferCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+  fromLocation Store               @relation("StockTransferFrom", fields: [fromLocationId], references: [id])
+  toLocation   Store               @relation("StockTransferTo", fields: [toLocationId], references: [id])
+  items        StockTransferItem[]
+
+  @@index([status])
+  @@index([fromLocationId])
+  @@index([toLocationId])
+  @@index([createdAt])
+  @@map("stock_transfers")
+}
+
+/// 调拨明细：计划/拣货/发出/实收/差异。
+model StockTransferItem {
+  id               String   @id @default(cuid())
+  transferId       String   @map("transfer_id")
+  skuId            String   @map("sku_id")
+  skuCode          String   @map("sku_code") // 吊牌码快照
+  productName      String?  @map("product_name") // 品名快照
+  color            String?
+  size             String?
+  plannedQty       Int      @default(0) @map("planned_qty") // 应发
+  pickedQty        Int      @default(0) @map("picked_qty") // 已拣（扫码勾选）
+  shippedQty       Int      @default(0) @map("shipped_qty") // 实发
+  receivedQty      Int      @default(0) @map("received_qty") // 实收
+  differenceQty    Int      @default(0) @map("difference_qty") // 差异 = 实发 - 实收
+  differenceReason String?  @map("difference_reason")
+  sort             Int      @default(0)
+  createdAt        DateTime @default(now()) @map("created_at")
+  updatedAt        DateTime @updatedAt @map("updated_at")
+
+  transfer StockTransfer @relation(fields: [transferId], references: [id], onDelete: Cascade)
+  sku      ProductSku    @relation("StockTransferItems", fields: [skuId], references: [id])
+
+  @@unique([transferId, skuId])
+  @@index([transferId])
+  @@index([skuId])
+  @@map("stock_transfer_items")
+}
+
+/// 员工端邀请码（D2 兜底：管理员发码，员工用自己的微信绑定一次）。
+/// 标记 usedAt 后作废；同一员工新建邀请码时旧码立即过期。
+model StaffInvite {
+  id          String    @id @default(cuid())
+  code        String    @unique
+  employeeId  String    @map("employee_id")
+  storeId     String?   @map("store_id") // 绑定时可选指定所属门店/总仓
+  expiresAt   DateTime  @map("expires_at")
+  usedAt      DateTime? @map("used_at")
+  boundOpenid String?   @map("bound_openid")
+  createdById String?   @map("created_by_id")
+  createdAt   DateTime  @default(now()) @map("created_at")
+
+  employee  Employee @relation("StaffInviteEmployee", fields: [employeeId], references: [id], onDelete: Cascade)
+  store     Store?   @relation("StaffInviteStore", fields: [storeId], references: [id], onDelete: SetNull)
+  createdBy Admin?   @relation("StaffInviteCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+
+  @@index([employeeId])
+  @@index([expiresAt])
+  @@map("staff_invites")
 }

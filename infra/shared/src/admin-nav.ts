@@ -142,6 +142,18 @@ export const ADMIN_NAV: AdminNavEntry[] = [
         permission: 'label:read',
       },
       {
+        key: '/transfers',
+        label: '调拨发货',
+        icon: 'PartitionOutlined',
+        permission: 'transfer:read',
+      },
+      {
+        key: '/performance',
+        label: '业绩报表',
+        icon: 'BarChartOutlined',
+        permission: 'performance:read',
+      },
+      {
         key: '/external-orders',
         label: '公域订单',
         icon: 'FileTextOutlined',
@@ -275,6 +287,12 @@ export const ADMIN_NAV: AdminNavEntry[] = [
         // 2026-11-19 从「渠道与集成」挪入：员工=销售/顾问（sidebar 使用者、KF 转接顾问、
         // 复购任务派单对象），与客服账号同属企微成员管理
         permission: 'employee:read',
+      },
+      {
+        key: '/staff-access',
+        label: '员工端账号',
+        icon: 'UserOutlined',
+        permission: 'staff:read',
       },
       {
         key: '/copilot-tasks',
@@ -597,6 +615,20 @@ export const GRANT_GROUPS: GrantGroupDef[] = [
         ],
       },
       {
+        resource: 'transfer',
+        label: '调拨发货单',
+        actions: [
+          { action: 'read', label: '查看调拨单' },
+          { action: 'create', label: '新建调拨单' },
+          { action: 'update', label: '拣货 / 发货 / 收货 / 取消 / 结案' },
+        ],
+      },
+      {
+        resource: 'performance',
+        label: '业绩报表',
+        actions: [{ action: 'read', label: '查看门店 / 员工业绩' }],
+      },
+      {
         resource: 'externalOrder',
         label: '公域订单',
         actions: [
@@ -713,6 +745,14 @@ export const GRANT_GROUPS: GrantGroupDef[] = [
           { action: 'create', label: '新建 / 从企微同步' },
           { action: 'update', label: '编辑' },
           { action: 'delete', label: '删除' },
+        ],
+      },
+      {
+        resource: 'staff',
+        label: '员工端账号（邀请码 / 所属门店）',
+        actions: [
+          { action: 'read', label: '查看' },
+          { action: 'manage', label: '分配门店 / 生成邀请码' },
         ],
       },
     ],
