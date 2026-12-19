@@ -53,6 +53,10 @@ import {
 } from './modules/purchase';
 import { PricingPage } from './modules/pricing';
 import { LabelPrintPage } from './modules/labels';
+import { TransferListPage } from './modules/transfers';
+import { PerformancePage } from './modules/performance';
+import { StaffAccessPage } from './modules/staff-access';
+import { StaffLoginPage, StaffHomePage } from './modules/staff';
 import { ArticleListPage, ArticleCommentListPage } from './modules/article';
 import { GiftListPage, MembershipLevelListPage } from './modules/gift';
 import { StoreListPage } from './modules/store';
@@ -106,6 +110,9 @@ const PAGE_ELEMENTS: Record<string, React.ReactElement> = {
   '/purchases': <PurchaseOrderListPage />,
   '/pricing': <PricingPage />,
   '/labels': <LabelPrintPage />,
+  '/transfers': <TransferListPage />,
+  '/performance': <PerformancePage />,
+  '/staff-access': <StaffAccessPage />,
   '/external-orders': <ExternalOrderListPage />,
   '/stores': <StoreListPage />,
   '/pos': <PosPage />,
@@ -255,6 +262,8 @@ function AppContent() {
       >
         <Routes>
           <Route path="/login" element={<LoginPage />} />
+          <Route path="/staff/login" element={<StaffLoginPage />} />
+          <Route path="/staff" element={<StaffHomePage />} />
           <Route path="/unauthorized" element={<SessionExpiredPage />} />
           <Route path="/" element={<AdminLayout />}>
             <Route index element={<Navigate to="/dashboard" replace />} />
