@@ -26,6 +26,7 @@ import { performanceRouter } from '../modules/retail/trpc/performance.router';
 import { staffAdminRouter } from '../modules/retail/trpc/staff-admin.router';
 import { connectRouter } from '../modules/retail/trpc/connect.router';
 import { repurchaseRouter } from '../modules/retail/trpc/repurchase.router';
+import { returnOrderRouter } from '../modules/retail/trpc/return-order.router';
 import { storeRouter } from '../modules/store/trpc/store.router';
 import { posRouter } from '../modules/pos/trpc/pos.router';
 import { articleRouter } from '../modules/article/trpc/article.router';
@@ -86,6 +87,7 @@ export const appRouter = router({
   staff: staffAdminRouter,
   connect: connectRouter,
   repurchase: repurchaseRouter,
+  returnOrder: returnOrderRouter,
   store: storeRouter,
   pos: posRouter,
   article: articleRouter,

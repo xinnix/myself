@@ -57,6 +57,8 @@ type OrderRow = {
     productName?: string;
     product: { name: string };
     sku: { skuCode: string; color: string; size: string } | null;
+    returnedQty?: number;
+    returnableQty?: number;
   }>;
   createdAt: string;
 };
@@ -179,6 +181,53 @@ type StaffStockInterestRow = {
   notifiedAt: string | null;
 };
 
+type ReturnRow = {
+  id: string;
+  returnNo: string;
+  type: string;
+  orderNo: string;
+  refundMethod: string;
+  refundAmountFen: number;
+  reason: string | null;
+  exchangeOrderNo: string | null;
+  createdAt: string;
+  items: Array<{
+    id: string;
+    skuCode: string;
+    productName: string;
+    color: string;
+    size: string;
+    quantity: number;
+    totalAmountFen: number;
+  }>;
+};
+
+type StaffStocktakeRow = {
+  id: string;
+  stocktakeNo: string;
+  remark: string | null;
+  createdAt: string;
+  items: Array<{
+    id: string;
+    skuCode: string;
+    productName: string;
+    systemQty: number;
+    countedQty: number;
+    diffQty: number;
+    reason: string | null;
+  }>;
+};
+
+type StocktakeDraftLine = {
+  skuCode: string;
+  productName: string;
+  color: string;
+  size: string;
+  systemQty: number;
+  countedQty: number | null;
+  reason: string;
+};
+
 const OUTREACH_TYPE_LABEL: Record<string, string> = {
   ARRIVAL_NOTICE: '到货通知',
   NEW_ARRIVAL: '新品推荐',
@@ -257,6 +306,21 @@ export function StaffHomePage() {
   const [interestPhone, setInterestPhone] = useState('');
   const [interestNote, setInterestNote] = useState('');
   const [submittingInterest, setSubmittingInterest] = useState(false);
+
+  const [returns, setReturns] = useState<ReturnRow[]>([]);
+  const [returnOrder, setReturnOrder] = useState<OrderRow | null>(null);
+  const [returnType, setReturnType] = useState<'RETURN' | 'EXCHANGE'>('RETURN');
+  const [returnRefundMethod, setReturnRefundMethod] = useState('ORIGINAL');
+  const [returnQty, setReturnQty] = useState<Record<string, number>>({});
+  const [returnReason, setReturnReason] = useState('');
+  const [exchangeSkuCode, setExchangeSkuCode] = useState('');
+  const [exchangeQty, setExchangeQty] = useState<number>(1);
+  const [submittingReturn, setSubmittingReturn] = useState(false);
+  const [stocktakes, setStocktakes] = useState<StaffStocktakeRow[]>([]);
+  const [stocktakeLines, setStocktakeLines] = useState<StocktakeDraftLine[]>([]);
+  const [stocktakeSkuInput, setStocktakeSkuInput] = useState('');
+  const [stocktakeRemark, setStocktakeRemark] = useState('');
+  const [submittingStocktake, setSubmittingStocktake] = useState(false);
 
   const [perf, setPerf] = useState<{
     totals: { orderCount: number; quantity: number; amountFen: number };
@@ -348,6 +412,24 @@ export function StaffHomePage() {
     }
   }, [handleError]);
 
+  const loadReturns = useCallback(async () => {
+    try {
+      const res = await staffRequest<{ items: ReturnRow[] }>('/returns');
+      setReturns(res.items ?? []);
+    } catch (err) {
+      handleError(err);
+    }
+  }, [handleError]);
+
+  const loadStocktakes = useCallback(async () => {
+    try {
+      const res = await staffRequest<{ items: StaffStocktakeRow[] }>('/stocktakes');
+      setStocktakes(res.items ?? []);
+    } catch (err) {
+      handleError(err);
+    }
+  }, [handleError]);
+
   const loadPerf = useCallback(async () => {
     try {
       setPerf(await staffRequest('/performance/today'));
@@ -363,6 +445,11 @@ export function StaffHomePage() {
   useEffect(() => {
     if (!me) return;
     if (tab === 'orders') void loadOrders();
+    if (tab === 'returns') {
+      void loadOrders();
+      void loadReturns();
+    }
+    if (tab === 'stocktakes') void loadStocktakes();
     if (tab === 'transfers') void loadTransfers();
     if (tab === 'performance') void loadPerf();
     if (tab === 'tryons') {
@@ -378,6 +465,8 @@ export function StaffHomePage() {
     tab,
     me,
     loadOrders,
+    loadReturns,
+    loadStocktakes,
     loadTransfers,
     loadPerf,
     loadTryOns,
@@ -558,6 +647,104 @@ export function StaffHomePage() {
       handleError(err);
     } finally {
       setSubmittingInterest(false);
+    }
+  }
+
+  function openReturnModal(order: OrderRow) {
+    setReturnOrder(order);
+    setReturnType('RETURN');
+    setReturnRefundMethod(order.offlinePaymentMethod ?? 'ORIGINAL');
+    setReturnQty({});
+    setReturnReason('');
+    setExchangeSkuCode('');
+    setExchangeQty(1);
+  }
+
+  async function submitReturn() {
+    if (!returnOrder) return;
+    const items = Object.entries(returnQty)
+      .filter(([, qty]) => qty > 0)
+      .map(([orderItemId, quantity]) => ({ orderItemId, quantity }));
+    if (!items.length) return message.warning('请填写退回数量');
+    if (returnType === 'EXCHANGE' && !exchangeSkuCode.trim()) {
+      return message.warning('请输入换入商品吊牌码');
+    }
+    setSubmittingReturn(true);
+    try {
+      await staffRequest('/returns', {
+        method: 'POST',
+        body: {
+          orderId: returnOrder.id,
+          type: returnType,
+          refundMethod: returnRefundMethod,
+          reason: returnReason.trim() || undefined,
+          items,
+          ...(returnType === 'EXCHANGE'
+            ? { exchangeItems: [{ skuCode: exchangeSkuCode.trim(), quantity: exchangeQty }] }
+            : {}),
+        },
+      });
+      message.success('退换货已登记，库存已回补');
+      setReturnOrder(null);
+      await Promise.all([loadOrders(), loadReturns()]);
+    } catch (err) {
+      handleError(err);
+    } finally {
+      setSubmittingReturn(false);
+    }
+  }
+
+  async function addStocktakeSku() {
+    const code = stocktakeSkuInput.trim();
+    if (!code) return;
+    try {
+      const sku = await staffRequest<SkuInfo>(`/sku/${encodeURIComponent(code)}`);
+      setStocktakeLines((prev) => {
+        if (prev.some((l) => l.skuCode === sku.skuCode)) {
+          return prev;
+        }
+        return [
+          ...prev,
+          {
+            skuCode: sku.skuCode,
+            productName: sku.productName,
+            color: sku.color,
+            size: sku.size,
+            systemQty: sku.storeQuantity,
+            countedQty: null,
+            reason: '',
+          },
+        ];
+      });
+      setStocktakeSkuInput('');
+    } catch (err) {
+      handleError(err);
+    }
+  }
+
+  async function submitStocktake() {
+    const items = stocktakeLines
+      .filter((l) => l.countedQty !== null && l.countedQty !== undefined)
+      .map((l) => ({
+        skuCode: l.skuCode,
+        countedQty: Number(l.countedQty),
+        reason: l.reason.trim() || undefined,
+      }));
+    if (!items.length) return message.warning('请填写至少一个实点数量');
+    setSubmittingStocktake(true);
+    try {
+      await staffRequest('/stocktakes', {
+        method: 'POST',
+        body: { remark: stocktakeRemark.trim() || undefined, items },
+      });
+      message.success('盘点已过账，差异已调整库存');
+      setStocktakeLines([]);
+      setStocktakeRemark('');
+      await loadStocktakes();
+    } catch (err) {
+      handleError(err);
+    } finally {
+      setSubmittingStocktake(false);
     }
   }
 
@@ -777,6 +964,12 @@ export function StaffHomePage() {
                                 顾客领取码
                               </Button>
                             )}
+                            {(o.status === 'PAID' || o.status === 'COMPLETED') &&
+                              o.items.some((i) => (i.returnableQty ?? 0) > 0) && (
+                                <Button size="small" onClick={() => openReturnModal(o)}>
+                                  退换货
+                                </Button>
+                              )}
                           </Space>
                         </Space>
                       </Card>
@@ -785,6 +978,178 @@ export function StaffHomePage() {
                 </Space>
               ) : (
                 <Typography.Text type="secondary">订单操作仅门店员工可用。</Typography.Text>
+              ),
+            },
+            ...(isShop
+              ? [
+                  {
+                    key: 'returns',
+                    label: '退换货',
+                    children: (
+                      <Space direction="vertical" size="middle" style={{ width: '100%' }}>
+                        <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+                          仅已支付/已交付的门店订单可退换；退款按原成交价，库存回原扣减库位，
+                          换货同时生成一笔新销售单（待支付）。
+                        </Typography.Text>
+                        {returns.length === 0 && (
+                          <Typography.Text type="secondary">暂无退换记录</Typography.Text>
+                        )}
+                        {returns.map((r) => (
+                          <Card
+                            key={r.id}
+                            size="small"
+                            title={
+                              <Space wrap>
+                                <span>{r.returnNo}</span>
+                                <Tag color={r.type === 'EXCHANGE' ? 'purple' : 'blue'}>
+                                  {r.type === 'EXCHANGE' ? '换货' : '退货'}
+                                </Tag>
+                                <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+                                  原单 {r.orderNo}
+                                </Typography.Text>
+                              </Space>
+                            }
+                            extra={
+                              <Typography.Text strong>
+                                -{fmtMoney(r.refundAmountFen)}
+                              </Typography.Text>
+                            }
+                          >
+                            <Space direction="vertical" size={2} style={{ width: '100%' }}>
+                              {r.items.map((i) => (
+                                <Typography.Text key={i.id} style={{ fontSize: 13 }}>
+                                  {i.productName} {i.color}/{i.size}（{i.skuCode}）×{i.quantity}
+                                </Typography.Text>
+                              ))}
+                              {r.exchangeOrderNo && (
+                                <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+                                  换货新单：{r.exchangeOrderNo}
+                                </Typography.Text>
+                              )}
+                              <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+                                {r.reason ? `原因：${r.reason} · ` : ''}
+                                {new Date(r.createdAt).toLocaleString()}
+                              </Typography.Text>
+                            </Space>
+                          </Card>
+                        ))}
+                      </Space>
+                    ),
+                  },
+                ]
+              : []),
+            {
+              key: 'stocktakes',
+              label: '盘点',
+              children: (
+                <Space direction="vertical" size="middle" style={{ width: '100%' }}>
+                  <Card size="small" title="新建盘点（本库位）">
+                    <Space direction="vertical" size="small" style={{ width: '100%' }}>
+                      <Space.Compact style={{ width: '100%' }}>
+                        <Input
+                          placeholder="扫吊牌码加入盘点"
+                          value={stocktakeSkuInput}
+                          onChange={(e) => setStocktakeSkuInput(e.target.value)}
+                          onPressEnter={() => void addStocktakeSku()}
+                        />
+                        <Button onClick={() => void addStocktakeSku()}>添加</Button>
+                      </Space.Compact>
+                      {stocktakeLines.map((l, idx) => (
+                        <Card key={l.skuCode} size="small" styles={{ body: { padding: 8 } }}>
+                          <Space wrap>
+                            <Typography.Text strong>
+                              {l.productName} {l.color}/{l.size}
+                            </Typography.Text>
+                            <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+                              {l.skuCode} · 系统数 {l.systemQty}
+                            </Typography.Text>
+                            <InputNumber
+                              size="small"
+                              min={0}
+                              placeholder="实点"
+                              value={l.countedQty ?? undefined}
+                              onChange={(v) =>
+                                setStocktakeLines((prev) =>
+                                  prev.map((x, i) =>
+                                    i === idx
+                                      ? {
+                                          ...x,
+                                          countedQty:
+                                            v === null || v === undefined ? null : Number(v),
+                                        }
+                                      : x,
+                                  ),
+                                )
+                              }
+                            />
+                            <Input
+                              size="small"
+                              style={{ width: 120 }}
+                              placeholder="差异原因"
+                              value={l.reason}
+                              onChange={(e) =>
+                                setStocktakeLines((prev) =>
+                                  prev.map((x, i) =>
+                                    i === idx ? { ...x, reason: e.target.value } : x,
+                                  ),
+                                )
+                              }
+                            />
+                            <Button
+                              size="small"
+                              danger
+                              onClick={() =>
+                                setStocktakeLines((prev) => prev.filter((_, i) => i !== idx))
+                              }
+                            >
+                              移除
+                            </Button>
+                          </Space>
+                        </Card>
+                      ))}
+                      {stocktakeLines.length > 0 && (
+                        <>
+                          <Input
+                            placeholder="盘点备注（选填）"
+                            value={stocktakeRemark}
+                            onChange={(e) => setStocktakeRemark(e.target.value)}
+                          />
+                          <Button
+                            type="primary"
+                            block
+                            loading={submittingStocktake}
+                            onClick={() => void submitStocktake()}
+                          >
+                            盘点过账
+                          </Button>
+                        </>
+                      )}
+                    </Space>
+                  </Card>
+                  {stocktakes.length === 0 && (
+                    <Typography.Text type="secondary">暂无盘点记录</Typography.Text>
+                  )}
+                  {stocktakes.map((st) => (
+                    <Card key={st.id} size="small" title={st.stocktakeNo}>
+                      <Space direction="vertical" size={2} style={{ width: '100%' }}>
+                        {st.items.map((i) => (
+                          <Typography.Text key={i.id} style={{ fontSize: 13 }}>
+                            {i.productName}（{i.skuCode}）：系统 {i.systemQty} → 实点 {i.countedQty}{' '}
+                            <Tag
+                              color={i.diffQty > 0 ? 'green' : i.diffQty < 0 ? 'red' : 'default'}
+                            >
+                              {i.diffQty > 0 ? `+${i.diffQty}` : i.diffQty}
+                            </Tag>
+                            {i.reason ? ` ${i.reason}` : ''}
+                          </Typography.Text>
+                        ))}
+                        <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+                          {new Date(st.createdAt).toLocaleString()}
+                        </Typography.Text>
+                      </Space>
+                    </Card>
+                  ))}
+                </Space>
               ),
             },
             {
@@ -1257,6 +1622,87 @@ export function StaffHomePage() {
           ]}
         />
       </div>
+
+      <Modal
+        title={returnOrder ? `退换货：${returnOrder.orderNo}` : '退换货'}
+        open={!!returnOrder}
+        onCancel={() => setReturnOrder(null)}
+        onOk={() => void submitReturn()}
+        confirmLoading={submittingReturn}
+        okText="确认登记"
+        width={680}
+      >
+        {returnOrder && (
+          <Space direction="vertical" size="small" style={{ width: '100%' }}>
+            <Space wrap>
+              <Select
+                style={{ width: 110 }}
+                value={returnType}
+                onChange={(v) => setReturnType(v)}
+                options={[
+                  { value: 'RETURN', label: '退货' },
+                  { value: 'EXCHANGE', label: '换货' },
+                ]}
+              />
+              <Select
+                style={{ width: 120 }}
+                value={returnRefundMethod}
+                onChange={setReturnRefundMethod}
+                options={[
+                  { value: 'ORIGINAL', label: '原路退回' },
+                  { value: 'CASH', label: '现金' },
+                  { value: 'ALIPAY', label: '支付宝' },
+                ]}
+              />
+              <Input
+                style={{ width: 220 }}
+                placeholder="原因（选填）"
+                value={returnReason}
+                onChange={(e) => setReturnReason(e.target.value)}
+              />
+            </Space>
+            {returnOrder.items.map((i) => {
+              const returnable = i.returnableQty ?? 0;
+              if (returnable <= 0) return null;
+              return (
+                <Space key={i.id} wrap>
+                  <Typography.Text style={{ width: 300, display: 'inline-block' }}>
+                    {i.product.name}
+                    {i.sku ? ` ${i.sku.color}/${i.sku.size}` : ''} ×{i.quantity}（可退 {returnable}
+                    ）
+                  </Typography.Text>
+                  <InputNumber
+                    size="small"
+                    min={0}
+                    max={returnable}
+                    value={returnQty[i.id] ?? 0}
+                    onChange={(v) => setReturnQty((prev) => ({ ...prev, [i.id]: Number(v ?? 0) }))}
+                  />
+                </Space>
+              );
+            })}
+            {returnType === 'EXCHANGE' && (
+              <Space wrap>
+                <Input
+                  style={{ width: 240 }}
+                  placeholder="换入商品吊牌码"
+                  value={exchangeSkuCode}
+                  onChange={(e) => setExchangeSkuCode(e.target.value)}
+                />
+                <InputNumber
+                  min={1}
+                  max={99}
+                  value={exchangeQty}
+                  onChange={(v) => setExchangeQty(Number(v ?? 1))}
+                />
+              </Space>
+            )}
+            <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+              退款按原成交价计算；库存回补本店；换货会生成一笔待支付新销售单，请继续正常收款/交付。
+            </Typography.Text>
+          </Space>
+        )}
+      </Modal>
 
       <Modal
         title="顾客扫码领取 / 支付"

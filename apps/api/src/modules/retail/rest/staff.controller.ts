@@ -15,8 +15,10 @@ import { z } from 'zod';
 import {
   CompleteRetailFollowUpSchema,
   CompleteRetailOutreachTaskSchema,
+  CreateReturnOrderSchema,
   CreateStaffOrderSchema,
   CreateStockInterestSchema,
+  CreateStocktakeSchema,
   CreateTryOnFeedbackSchema,
   ReceiveTransferSchema,
   StaffLoginSchema,
@@ -33,6 +35,8 @@ import { OutreachTaskService } from '../services/outreach-task.service';
 import { StaffAuthGuard } from './staff-auth.guard';
 import { StaffService, type StaffPrincipal } from '../services/staff.service';
 import { TransferService } from '../services/transfer.service';
+import { ReturnOrderService } from '../services/return-order.service';
+import { StocktakeService } from '../services/stocktake.service';
 
 function parse<T extends z.ZodTypeAny>(schema: T, data: unknown): z.infer<T> {
   const result = schema.safeParse(data);
@@ -75,6 +79,8 @@ export class StaffController {
     private readonly tryOnService: TryOnService,
     private readonly stockInterestService: StockInterestService,
     private readonly outreachTaskService: OutreachTaskService,
+    private readonly returnOrderService: ReturnOrderService,
+    private readonly stocktakeService: StocktakeService,
   ) {}
 
   // ─── 登录 / 绑定（无需登录）─────────────────────────────────
@@ -278,7 +284,7 @@ export class StaffController {
     const allowed = ['PENDING', 'PAID', 'COMPLETED', 'CANCELLED', 'REFUNDED'];
     const where: any = { source: 'STORE', storeId: staff.storeId };
     if (status && allowed.includes(status)) where.status = status;
-    return this.prisma.order.findMany({
+    const orders = await this.prisma.order.findMany({
       where,
       orderBy: { createdAt: 'desc' },
       take: 100,
@@ -289,10 +295,22 @@ export class StaffController {
           include: {
             product: { select: { id: true, name: true, styleNo: true } },
             sku: { select: { id: true, skuCode: true, color: true, size: true } },
+            returnItems: { select: { quantity: true } },
           },
         },
       },
     });
+    return orders.map((o) => ({
+      ...o,
+      items: o.items.map((item) => {
+        const returnedQty = item.returnItems.reduce((sum, r) => sum + r.quantity, 0);
+        return {
+          ...item,
+          returnedQty,
+          returnableQty: item.skuId ? Math.max(0, item.quantity - returnedQty) : 0,
+        };
+      }),
+    }));
   }
 
   @Post('orders')
@@ -486,6 +504,50 @@ export class StaffController {
       staff.employeeId,
       input.action,
       input.sentMessage,
+    );
+  }
+
+  // ─── M3 后续：退换货 / 盘点 ─────────────────────────────────
+
+  @Get('returns')
+  @UseGuards(StaffAuthGuard)
+  async listReturns(@Req() req: any) {
+    const staff = req.staff as StaffPrincipal;
+    if (!staff.storeId) return { items: [], total: 0, page: 1, pageSize: 20, totalPages: 0 };
+    return this.returnOrderService.listForStaff(staff.storeId);
+  }
+
+  @Post('returns')
+  @UseGuards(StaffAuthGuard)
+  async createReturn(@Req() req: any, @Body() body: unknown) {
+    const staff = req.staff as StaffPrincipal;
+    const storeId = this.assertShopStore(staff);
+    const input = parse(CreateReturnOrderSchema, body);
+    return this.returnOrderService.create(
+      input,
+      { type: 'EMPLOYEE', id: staff.employeeId },
+      { storeId },
+    );
+  }
+
+  @Get('stocktakes')
+  @UseGuards(StaffAuthGuard)
+  async listStocktakes(@Req() req: any) {
+    const staff = req.staff as StaffPrincipal;
+    if (!staff.storeId) return { items: [], total: 0, page: 1, pageSize: 20, totalPages: 0 };
+    return this.stocktakeService.listForStaff(staff.storeId);
+  }
+
+  @Post('stocktakes')
+  @UseGuards(StaffAuthGuard)
+  async createStocktake(@Req() req: any, @Body() body: unknown) {
+    const staff = req.staff as StaffPrincipal;
+    if (!staff.storeId) throw new BadRequestException('您尚未分配所属门店，请联系管理员');
+    const input = parse(CreateStocktakeSchema, body);
+    return this.stocktakeService.create(
+      input,
+      { type: 'EMPLOYEE', id: staff.employeeId },
+      { locationId: staff.storeId },
     );
   }
 

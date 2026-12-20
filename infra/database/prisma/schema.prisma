@@ -1033,6 +1033,7 @@ model Product {
   couponTemplates CouponTemplate[]
   tryOnFeedbacks  TryOnFeedback[]  @relation("TryOnFeedbackProduct")
   outreachTasks   RetailOutreachTask[] @relation("RetailOutreachTaskProduct")
+  priceChanges    PriceChange[]       @relation("PriceChangeProduct")
 
   @@index([slug])
   @@index([status])
@@ -1143,6 +1144,8 @@ model Store {
   tryOnFeedbacks TryOnFeedback[] @relation("TryOnFeedbackStore")
   stockInterests StockInterest[]   @relation("StockInterestStore")
   outreachTasks  RetailOutreachTask[] @relation("RetailOutreachTaskStore")
+  returnOrders   ReturnOrder[]       @relation("ReturnOrderStore")
+  stocktakes     Stocktake[]         @relation("StocktakeLocation")
 
   @@index([status])
   @@index([deletedAt])
@@ -1201,6 +1204,8 @@ model Order {
   items          OrderItem[]
   tryOnFeedbacks TryOnFeedback[]      @relation("TryOnFeedbackOrder")
   followUpTasks  RetailFollowUpTask[] @relation("RetailFollowUpTaskOrder")
+  returnOrders   ReturnOrder[]        @relation("ReturnOrderOrder")
+  exchangeFor    ReturnOrder[]        @relation("ReturnOrderExchangeOrder")
 
   @@index([contactId])
   @@index([userId])
@@ -1285,6 +1290,7 @@ model OrderItem {
   order   Order       @relation(fields: [orderId], references: [id])
   product Product     @relation("OrderItemProduct", fields: [productId], references: [id])
   sku     ProductSku? @relation(fields: [skuId], references: [id])
+  returnItems ReturnOrderItem[]
 
   @@index([orderId])
   @@index([productId])
@@ -1369,6 +1375,7 @@ model Employee {
   tryOnFeedbacks       TryOnFeedback[]      @relation("TryOnFeedbackEmployee")
   retailFollowUpTasks  RetailFollowUpTask[] @relation("RetailFollowUpTaskAssignee")
   outreachTasks        RetailOutreachTask[] @relation("RetailOutreachTaskAssignee")
+  returnOrders         ReturnOrder[]        @relation("ReturnOrderSalesEmployee")
 
   @@index([isActive, sort])
   @@map("employees")
@@ -2418,6 +2425,7 @@ enum StockSourceType {
   STOCKTAKE // 盘点单
   IMPORT // 期初导入
   PURCHASE // 采购单（M2）
+  RETURN // 退货单（M3 后续）
 }
 
 /// 商品色码（SKU）：一个款的一种颜色、一个尺码。
@@ -2450,6 +2458,9 @@ model ProductSku {
   tryOnFeedbacks     TryOnFeedback[]     @relation("TryOnFeedbackSku")
   stockInterests     StockInterest[]     @relation("StockInterestSku")
   outreachTasks      RetailOutreachTask[] @relation("RetailOutreachTaskSku")
+  returnItems        ReturnOrderItem[]    @relation("ReturnOrderItems")
+  stocktakeItems     StocktakeItem[]      @relation("StocktakeItems")
+  priceChanges       PriceChange[]        @relation("PriceChangeSku")
 
   @@unique([productId, color, size])
   @@index([productId])
@@ -2981,4 +2992,162 @@ model RetailCampaign {
 
   @@index([createdAt])
   @@map("retail_campaigns")
+}
+
+
+// ============================================
+// 服装线零售 (Retail) —— M3 后续：退换货 / 盘点 / 改价
+// 方案：docs/apparel/assessment.md §6.8；实施计划 M3 后续
+// 原则：不改写历史——退货用反向流水与独立退货单，盘点用 ADJUST 流水，改价全量审计。
+// ============================================
+
+enum ReturnOrderType {
+  RETURN // 退货：退回商品入库 + 退款
+  EXCHANGE // 换货：退货单 + 新销售单（两张单据同事务生成）
+}
+
+enum ReturnOrderStatus {
+  COMPLETED // 一次性完成（入库与退款登记同一事务）
+}
+
+enum ReturnRefundMethod {
+  CASH // 现金退款
+  ALIPAY // 支付宝退款
+  ORIGINAL // 原路退回（线上支付单仅登记，真实微信退款待商户号接入）
+}
+
+/// 退货/换货单：原订单的逆向单据。不改写原订单状态，退款事实以本单为准。
+model ReturnOrder {
+  id              String             @id @default(cuid())
+  returnNo        String             @unique @map("return_no")
+  type            ReturnOrderType    @default(RETURN)
+  status          ReturnOrderStatus  @default(COMPLETED)
+  orderId         String             @map("order_id")
+  orderNo         String             @map("order_no") // 原单号快照
+  storeId         String             @map("store_id")
+  salesEmployeeId String?            @map("sales_employee_id") // 原单销售员工快照（业绩冲销归原销售）
+  refundMethod    ReturnRefundMethod @default(ORIGINAL) @map("refund_method")
+  refundAmountFen Int                @default(0) @map("refund_amount_fen") // 退货金额（系统按原单成交价计算）
+  reason          String?
+  exchangeOrderId String?            @map("exchange_order_id") // 换货生成的新销售单
+  exchangeOrderNo String?            @map("exchange_order_no")
+  operatorType    String?            @map("operator_type") // ADMIN / EMPLOYEE
+  operatorId      String?            @map("operator_id")
+  remark          String?
+  createdAt       DateTime           @default(now()) @map("created_at")
+
+  order         Order            @relation("ReturnOrderOrder", fields: [orderId], references: [id])
+  store         Store            @relation("ReturnOrderStore", fields: [storeId], references: [id])
+  salesEmployee Employee?        @relation("ReturnOrderSalesEmployee", fields: [salesEmployeeId], references: [id], onDelete: SetNull)
+  exchangeOrder Order?           @relation("ReturnOrderExchangeOrder", fields: [exchangeOrderId], references: [id], onDelete: SetNull)
+  items         ReturnOrderItem[]
+
+  @@index([orderId])
+  @@index([storeId, createdAt])
+  @@index([salesEmployeeId, createdAt])
+  @@index([createdAt])
+  @@map("return_orders")
+}
+
+/// 退货明细：按原订单明细行退回，退款额 = 原成交单价快照 × 退回数量。
+model ReturnOrderItem {
+  id             String   @id @default(cuid())
+  returnOrderId  String   @map("return_order_id")
+  orderItemId    String   @map("order_item_id")
+  skuId          String   @map("sku_id")
+  skuCode        String   @map("sku_code") // 吊牌码快照
+  productName    String   @map("product_name") // 品名快照
+  color          String
+  size           String
+  quantity       Int
+  unitPriceFen   Int      @map("unit_price_fen") // 原单成交价快照
+  totalAmountFen Int      @map("total_amount_fen") // unitPriceFen × quantity
+  createdAt      DateTime @default(now()) @map("created_at")
+
+  returnOrder ReturnOrder @relation(fields: [returnOrderId], references: [id], onDelete: Cascade)
+  orderItem   OrderItem   @relation(fields: [orderItemId], references: [id])
+  sku         ProductSku  @relation("ReturnOrderItems", fields: [skuId], references: [id])
+
+  @@index([returnOrderId])
+  @@index([orderItemId])
+  @@index([skuId])
+  @@map("return_order_items")
+}
+
+enum StocktakeStatus {
+  COMPLETED // 一次性过账：盘点单 = 一批 ADJUST 流水
+}
+
+/// 盘点单：库位 × 实点数量。一次性建单即过账，差异写 ADJUST 流水并记系统数/实点数/原因/操作人。
+model Stocktake {
+  id           String          @id @default(cuid())
+  stocktakeNo  String          @unique @map("stocktake_no")
+  status       StocktakeStatus @default(COMPLETED)
+  locationId   String          @map("location_id")
+  remark       String?
+  operatorType String?         @map("operator_type") // ADMIN / EMPLOYEE
+  operatorId   String?         @map("operator_id")
+  createdAt    DateTime        @default(now()) @map("created_at")
+
+  location Store           @relation("StocktakeLocation", fields: [locationId], references: [id])
+  items    StocktakeItem[]
+
+  @@index([locationId, createdAt])
+  @@index([createdAt])
+  @@map("stocktakes")
+}
+
+/// 盘点明细：系统数（过账前快照）、实点数、差异 = 实点 - 系统。
+model StocktakeItem {
+  id          String   @id @default(cuid())
+  stocktakeId String   @map("stocktake_id")
+  skuId       String   @map("sku_id")
+  skuCode     String   @map("sku_code") // 吊牌码快照
+  productName String   @map("product_name") // 品名快照
+  color       String
+  size        String
+  systemQty   Int      @map("system_qty") // 盘点前系统余额
+  countedQty  Int      @map("counted_qty") // 实点数量
+  diffQty     Int      @map("diff_qty") // 差异 = countedQty - systemQty
+  reason      String?
+  sort        Int      @default(0)
+  createdAt   DateTime @default(now()) @map("created_at")
+
+  stocktake Stocktake  @relation(fields: [stocktakeId], references: [id], onDelete: Cascade)
+  sku       ProductSku @relation("StocktakeItems", fields: [skuId], references: [id])
+
+  @@unique([stocktakeId, skuId])
+  @@index([stocktakeId])
+  @@index([skuId])
+  @@map("stocktake_items")
+}
+
+enum PriceChangeTargetType {
+  PRODUCT // 款级价（未单独覆盖价的 SKU 生效）
+  SKU // SKU 覆盖价（仅该色码生效）
+}
+
+/// 改价审计：每次改价一条（同一次批量改价共享 batchNo）。历史订单仍按成交时价格快照。
+model PriceChange {
+  id           String                @id @default(cuid())
+  batchNo      String                @map("batch_no")
+  targetType   PriceChangeTargetType @map("target_type")
+  productId    String?               @map("product_id")
+  skuId        String?               @map("sku_id")
+  skuCode      String?               @map("sku_code") // SKU 覆盖价时的吊牌码快照
+  productName  String                @map("product_name") // 品名快照
+  oldPriceFen  Int?                  @map("old_price_fen")
+  newPriceFen  Int?                  @map("new_price_fen")
+  reason       String
+  operatorId   String?               @map("operator_id")
+  createdAt    DateTime              @default(now()) @map("created_at")
+
+  product Product?    @relation("PriceChangeProduct", fields: [productId], references: [id], onDelete: SetNull)
+  sku     ProductSku? @relation("PriceChangeSku", fields: [skuId], references: [id], onDelete: SetNull)
+
+  @@index([batchNo])
+  @@index([productId, createdAt])
+  @@index([skuId, createdAt])
+  @@index([createdAt])
+  @@map("price_changes")
 }

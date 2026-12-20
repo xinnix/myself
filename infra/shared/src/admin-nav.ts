@@ -148,6 +148,24 @@ export const ADMIN_NAV: AdminNavEntry[] = [
         permission: 'transfer:read',
       },
       {
+        key: '/returns',
+        label: '退货换货',
+        icon: 'RollbackOutlined',
+        permission: 'returnOrder:read',
+      },
+      {
+        key: '/stocktakes',
+        label: '库存盘点',
+        icon: 'AuditOutlined',
+        permission: 'inventory:read',
+      },
+      {
+        key: '/price-changes',
+        label: '改价记录',
+        icon: 'TagsOutlined',
+        permission: 'pricing:read',
+      },
+      {
         key: '/performance',
         label: '业绩报表',
         icon: 'BarChartOutlined',
@@ -615,8 +633,9 @@ export const GRANT_GROUPS: GrantGroupDef[] = [
         resource: 'inventory',
         label: '库存',
         actions: [
-          { action: 'read', label: '查看余额 / 流水' },
+          { action: 'read', label: '查看余额 / 流水 / 盘点记录' },
           { action: 'import', label: '期初导入' },
+          { action: 'adjust', label: '库存盘点（盘盈盘亏调整）' },
         ],
       },
       {
@@ -630,10 +649,11 @@ export const GRANT_GROUPS: GrantGroupDef[] = [
       },
       {
         resource: 'pricing',
-        label: '待定价',
+        label: '待定价 / 改价',
         actions: [
-          { action: 'read', label: '查看待定价 / 已定价' },
+          { action: 'read', label: '查看待定价 / 已定价 / 改价记录' },
           { action: 'update', label: '定价 / SKU 调价 / 上架' },
+          { action: 'change', label: '批量改价（促销 / 换季调价，含审计）' },
         ],
       },
       {
@@ -651,6 +671,14 @@ export const GRANT_GROUPS: GrantGroupDef[] = [
           { action: 'read', label: '查看调拨单' },
           { action: 'create', label: '新建调拨单' },
           { action: 'update', label: '拣货 / 发货 / 收货 / 取消 / 结案' },
+        ],
+      },
+      {
+        resource: 'returnOrder',
+        label: '退货换货单',
+        actions: [
+          { action: 'read', label: '查看退货换货单' },
+          { action: 'create', label: '登记退货 / 换货' },
         ],
       },
       {

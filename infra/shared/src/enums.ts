@@ -303,7 +303,14 @@ export const StockMovementTypeEnum = z.enum([
 ]);
 export type StockMovementType = z.infer<typeof StockMovementTypeEnum>;
 
-export const StockSourceTypeEnum = z.enum(['ORDER', 'TRANSFER', 'STOCKTAKE', 'IMPORT', 'PURCHASE']);
+export const StockSourceTypeEnum = z.enum([
+  'ORDER',
+  'TRANSFER',
+  'STOCKTAKE',
+  'IMPORT',
+  'PURCHASE',
+  'RETURN',
+]);
 export type StockSourceType = z.infer<typeof StockSourceTypeEnum>;
 
 export const PurchaseOrderStatusEnum = z.enum([
@@ -354,3 +361,18 @@ export type RetailOutreachTaskType = z.infer<typeof RetailOutreachTaskTypeEnum>;
 
 export const RetailOutreachTaskStatusEnum = z.enum(['PENDING', 'DONE', 'DISMISSED']);
 export type RetailOutreachTaskStatus = z.infer<typeof RetailOutreachTaskStatusEnum>;
+
+export const ReturnOrderTypeEnum = z.enum(['RETURN', 'EXCHANGE']);
+export type ReturnOrderType = z.infer<typeof ReturnOrderTypeEnum>;
+
+export const ReturnOrderStatusEnum = z.enum(['COMPLETED']);
+export type ReturnOrderStatus = z.infer<typeof ReturnOrderStatusEnum>;
+
+export const ReturnRefundMethodEnum = z.enum(['CASH', 'ALIPAY', 'ORIGINAL']);
+export type ReturnRefundMethod = z.infer<typeof ReturnRefundMethodEnum>;
+
+export const StocktakeStatusEnum = z.enum(['COMPLETED']);
+export type StocktakeStatus = z.infer<typeof StocktakeStatusEnum>;
+
+export const PriceChangeTargetTypeEnum = z.enum(['PRODUCT', 'SKU']);
+export type PriceChangeTargetType = z.infer<typeof PriceChangeTargetTypeEnum>;

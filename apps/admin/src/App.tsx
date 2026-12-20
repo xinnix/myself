@@ -54,6 +54,9 @@ import {
 import { PricingPage } from './modules/pricing';
 import { LabelPrintPage } from './modules/labels';
 import { TransferListPage } from './modules/transfers';
+import { ReturnListPage } from './modules/returns';
+import { StocktakeListPage } from './modules/stocktakes';
+import { PriceChangeListPage } from './modules/price-changes';
 import { PerformancePage } from './modules/performance';
 import { TryOnListPage, FollowUpListPage } from './modules/connect';
 import {
@@ -117,6 +120,9 @@ const PAGE_ELEMENTS: Record<string, React.ReactElement> = {
   '/pricing': <PricingPage />,
   '/labels': <LabelPrintPage />,
   '/transfers': <TransferListPage />,
+  '/returns': <ReturnListPage />,
+  '/stocktakes': <StocktakeListPage />,
+  '/price-changes': <PriceChangeListPage />,
   '/performance': <PerformancePage />,
   '/try-ons': <TryOnListPage />,
   '/followups': <FollowUpListPage />,

@@ -16,6 +16,8 @@ import { TryOnService } from '../modules/retail/services/try-on.service';
 import { StockInterestService } from '../modules/retail/services/stock-interest.service';
 import { OutreachTaskService } from '../modules/retail/services/outreach-task.service';
 import { RepurchaseDashboardService } from '../modules/retail/services/repurchase-dashboard.service';
+import { ReturnOrderService } from '../modules/retail/services/return-order.service';
+import { StocktakeService } from '../modules/retail/services/stocktake.service';
 import { WechatPayService } from '../modules/payment/services/wechat-pay.service';
 import { WechatKfApiService } from '../modules/wechat-kf/services/kf-api.service';
 import { WechatService } from '../modules/wechat/wechat.service';
@@ -65,6 +67,8 @@ let tryOnServiceInstance: TryOnService | null = null;
 let stockInterestServiceInstance: StockInterestService | null = null;
 let outreachTaskServiceInstance: OutreachTaskService | null = null;
 let repurchaseDashboardServiceInstance: RepurchaseDashboardService | null = null;
+let returnOrderServiceInstance: ReturnOrderService | null = null;
+let stocktakeServiceInstance: StocktakeService | null = null;
 let wechatPayServiceInstance: WechatPayService | null = null;
 let pointsServiceInstance: PointsService | null = null;
 let membershipServiceInstance: MembershipService | null = null;
@@ -255,6 +259,30 @@ export const getRepurchaseDashboardService = (): RepurchaseDashboardService => {
     );
   }
   return repurchaseDashboardServiceInstance;
+};
+
+export const setReturnOrderService = (service: ReturnOrderService) => {
+  returnOrderServiceInstance = service;
+};
+
+export const getReturnOrderService = (): ReturnOrderService => {
+  if (!returnOrderServiceInstance) {
+    throw new Error(
+      'ReturnOrderService 未注册（应在 main.ts 启动时通过 setReturnOrderService 注入）',
+    );
+  }
+  return returnOrderServiceInstance;
+};
+
+export const setStocktakeService = (service: StocktakeService) => {
+  stocktakeServiceInstance = service;
+};
+
+export const getStocktakeService = (): StocktakeService => {
+  if (!stocktakeServiceInstance) {
+    throw new Error('StocktakeService 未注册（应在 main.ts 启动时通过 setStocktakeService 注入）');
+  }
+  return stocktakeServiceInstance;
 };
 
 export const setCopilotTaskService = (service: CopilotTaskService) => {

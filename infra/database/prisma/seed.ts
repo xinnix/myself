@@ -260,8 +260,8 @@ async function main() {
       },
     }),
 
-    // Inventory 库存（M1：余额/流水只读 + 期初导入）
-    ...['read', 'import'].map((action) =>
+    // Inventory 库存（M1：余额/流水只读 + 期初导入；M3 后续：盘点调整）
+    ...['read', 'import', 'adjust'].map((action) =>
       prisma.permission.upsert({
         where: { resource_action: { resource: 'inventory', action } },
         update: {},
@@ -271,6 +271,7 @@ async function main() {
           description: {
             read: '查看库存余额与流水',
             import: '期初导入库存',
+            adjust: '库存盘点（盘盈盘亏调整）',
           }[action],
         },
       }),
@@ -293,8 +294,8 @@ async function main() {
       }),
     ),
 
-    // Pricing 待定价（M2：建议价/批量定价/SKU 调价/上架）
-    ...['read', 'update'].map((action) =>
+    // Pricing 待定价 / 改价（M2：建议价/批量定价/SKU 调价/上架；M3 后续：批量改价）
+    ...['read', 'update', 'change'].map((action) =>
       prisma.permission.upsert({
         where: { resource_action: { resource: 'pricing', action } },
         update: {},
@@ -302,8 +303,25 @@ async function main() {
           resource: 'pricing',
           action,
           description: {
-            read: '查看待定价 / 已定价',
+            read: '查看待定价 / 已定价 / 改价记录',
             update: '定价 / SKU 调价 / 上架',
+            change: '批量改价（促销 / 换季调价，含审计）',
+          }[action],
+        },
+      }),
+    ),
+
+    // ReturnOrder 退换货（M3 后续：退换货单 + 反向流水）
+    ...['read', 'create'].map((action) =>
+      prisma.permission.upsert({
+        where: { resource_action: { resource: 'returnOrder', action } },
+        update: {},
+        create: {
+          resource: 'returnOrder',
+          action,
+          description: {
+            read: '查看退货换货单',
+            create: '登记退货 / 换货',
           }[action],
         },
       }),

@@ -1,11 +1,11 @@
 # 服装线实施计划
 
-> **状态**：🟡 M0 技术部分完成 / ✅ M1 已落地（代码 + 本地真库验证，2026-12-14）/ 🟡 M2 主干已落地（2026-12-19；S2 打印机、S5 真实单据、S1 小程序真机待外部条件）/ 🟡 M3 主干已落地（2026-12-19；小程序 AppID、微信支付商户号、独立员工端 appId 待外部条件；退换货/盘点/改价列为 M3 后续）/ 🟡 M4 不依赖微信配置部分已落地（2026-12-20；真实微信支付/小程序 AppID/企微 CorpID-Secret/员工端独立 appId 待外部条件）/ 🟡 M5 不依赖外部配置部分已落地（2026-12-20；真实消息发送通道、企微好友/加微数据与定时任务待外部条件）
+> **状态**：🟡 M0 技术部分完成 / ✅ M1 已落地（代码 + 本地真库验证，2026-12-14）/ 🟡 M2 主干已落地（2026-12-19；S2 打印机、S5 真实单据、S1 小程序真机待外部条件）/ ✅ M3 主干与后续已落地（2026-12-20；小程序 AppID、微信支付商户号、独立员工端 appId 待外部条件；退换货/盘点/改价口径待主人确认）/ 🟡 M4 不依赖微信配置部分已落地（2026-12-20；真实微信支付/小程序 AppID/企微 CorpID-Secret/员工端独立 appId 待外部条件）/ 🟡 M5 不依赖外部配置部分已落地（2026-12-20；真实消息发送通道、企微好友/加微数据与定时任务待外部条件）
 > **上游方案**：[assessment.md](assessment.md)（决策 D1–D13 以此为准）、[product-plan.md](product-plan.md)（产品逻辑）
 > **代码基线**：从如故 `weSale@2c5d7bf` 分叉（D12），本仓 HEAD 保留上游历史。
 > **进度台账**：[docs/ROADMAP.md](../ROADMAP.md)
 
-本文只写「怎么落地、按什么顺序、做完怎么验」。摸底 §13 Q1–Q9 已于 2026-12-19 答复（见 assessment.md §13），M2/M3 主干、M4 与 M5 中不依赖外部配置部分已落地。
+本文只写「怎么落地、按什么顺序、做完怎么验」。摸底 §13 Q1–Q9 已于 2026-12-19 答复（见 assessment.md §13），M2/M3（含退换货/盘点/改价）主干、M4 与 M5 中不依赖外部配置部分已落地。
 
 ## 1. 分期边界
 
@@ -14,7 +14,7 @@
 | M0 立线           | ✅ 做      | fork、换装、章程、仓库骨架、spike 清单与摸底问卷落档       | 基线 `pnpm type-check` 绿；方案/章程/台账可读 |
 | M1 商品与库存地基 | ✅ 做      | SKU、库存余额与流水、期初导入、商城选色码、线上单扣减/回补 | assessment.md §10 M1 三条验收                 |
 | M2 采购闭环       | 🟡 主干已落地 | 采购单/分批入库/建款、待定价与上架、价签预览与打印记录、识别管线 | assessment.md §10 M2；S2/S5/S1 真机与真实素材待补 |
-| M3 调拨与门店销售 | 🟡 主干已落地 | 调拨发货/收货（含差异）、门店扫码开单与线下收款、员工端 D2 绑定、业绩报表；退换货/盘点/改价列为 M3 后续 | assessment.md §10 M3；真实微信/支付与员工端独立 appId 待补 |
+| M3 调拨与门店销售 | ✅ 主干与后续已落地 | 调拨发货/收货（含差异）、门店扫码开单与线下收款、员工端 D2 绑定、业绩报表；退换货、盘点（ADJUST）、改价（权限+审计） | assessment.md §10 M3；真实微信/支付与员工端独立 appId 待补；退换货/盘点/改价口径待主人确认 |
 | M4 连接           | 🟡 不依赖微信配置部分已落地 | 支付即连接（自有数据：顾问指向卖方 + 小程序结果页顾问卡）、试穿反馈、交付回访任务（员工端待办 + 管理端只读） | assessment.md §10 M4 中可离线验证部分；真实微信支付/小程序 AppID/企微配置待补 |
 | M5 复购经营       | 🟡 不依赖外部配置部分已落地 | 缺货登记与到货通知任务、新品/换季/召回任务草稿、复购经营看板（自有数据指标） | assessment.md §10 M5 中自有数据可验证部分；真实发送通道/企微加微数据待补 |
 
@@ -330,13 +330,39 @@ model StockMovement {
   - 员工端「门店收货」对管理端新发的调拨单确认收货，状态变为「已收货」。
 - 浏览器截图：`screenshots/m3-staff-transfers.png`（已 gitignore）。
 
-**M3 后续（未在本次主干内）**：退换货、盘点（`ADJUST` 流程与权限）、改价（需主人明确改价规则与权限）；真实小程序码领取/微信支付（依赖小程序 appId 与微信支付商户号）；独立员工端小程序工程与真机微信授权（D2 兜底已先满足身份与门店范围，真实微信绑定在配置 `WX_APP_ID`/`WX_APP_SECRET` 后由后端走 code2Session，前端需在小程序容器取 code）。
+**M3 后续**：退换货、盘点（`ADJUST` 流程与权限）、改价已于 2026-12-20 落地，见 §4.4.1；真实小程序码领取/微信支付（依赖小程序 appId 与微信支付商户号）；独立员工端小程序工程与真机微信授权（D2 兜底已先满足身份与门店范围，真实微信绑定在配置 `WX_APP_ID`/`WX_APP_SECRET` 后由后端走 code2Session，前端需在小程序容器取 code）。
 
 **外部依赖 / 待主人提供**：
 - 小程序 AppID / Secret（平台参数 `WX_APP_ID` / `WX_APP_SECRET`）：配置后员工端真实微信绑定与 `claim-qr` 小程序码可用；未配置时生产环境拒绝 devOpenid 回退。
 - 微信支付商户号（`WX_MCH_ID` 等）：配置后门店单可走顾客扫码支付；当前线下收款登记为 Q5 兜底。
 - 员工端独立小程序 appId（如与顾客端分开）：当前员工端以 admin 的移动 H5 路由交付并已走通全链路，后续可独立成 uni-app 小程序包复用同一批 REST。
-- 退换货 / 盘点 / 改价规则：需主人拍板具体口径后再进入下一批。
+- 退换货 / 盘点 / 改价规则：已按保守口径落地（见 §4.4.1），具体口径待主人确认。
+
+### 4.4.1 M3 后续落地记录与验证（2026-12-20，退换货 / 盘点 / 改价）
+
+**范围与采用口径（均取保守默认，待主人确认）**：
+- **退换货**：新增 `ReturnOrder` / `ReturnOrderItem`（`ReturnOrderType RETURN|EXCHANGE`、`ReturnRefundMethod ORIGINAL|CASH|ALIPAY`）。仅门店订单（`source=STORE`、状态 `PAID/COMPLETED`）支持门店退换货，线上单沿用既有退款链路。退货不改写原订单状态与金额（原单仅累加 `refundedAt/refundAmountFen/refundReason`，退货单是退款事实源）；退款金额按原订单明细成交价快照 × 退回数量由系统计算，不接受手工作价；库存按原 `SALE` 流水库位写 `RETURN` 反向流水（`sourceType=RETURN`、`sourceId=returnOrder.id`），库存上限与幂等由同一事务 + 订单级 advisory lock + 已退数量聚合 + `StockMovement` 唯一键兜底，超退/并发超退被拒绝。换货 = 一张 `EXCHANGE` 退货单 + 同事务一张新 `PENDING` 门店销售单（按系统价、正常占用库存、归属操作员工），换入库存不足整单回滚。业绩冲销：`ReturnOrder.salesEmployeeId` 快照原单销售员工，业绩报表按退货单日期（Asia/Shanghai）扣减原销售员工的件数与金额，订单数不扣。
+- **盘点**：新增 `Stocktake` / `StocktakeItem`。「盘点单 = 一批调整流水」：建单即过账（`COMPLETED`），同一事务内锁定余额行读取系统数，按「实点 - 系统」计算差异，仅差异非 0 时写 `ADJUST` 流水（`sourceType=STOCKTAKE`、`sourceId=stocktake.id`），记录系统数/实点数/差异/原因/操作人；实点数不能为负、同一单 SKU 不可重复；零差异不写流水。权限：查看挂 `inventory:read`，新建挂 `inventory:adjust`；员工端盘点自动锁定本人所属门店。
+- **改价**：新增 `PriceChange` 审计表（批号、范围 PRODUCT/SKU、款/SKU、原价、新价、原因、操作人、时间）。管理端批量改价权限 `pricing:change`、改价记录查看 `pricing:read`；改价立即生效，历史订单仍按下单价格快照；支持款级价（PRODUCT）与 SKU 覆盖价（SKU）两种范围，原因必填、重复目标/归档商品/占位 SKU 拒绝。既有单款定价 `setProductPrice` 与 SKU 调价 `setSkuPrice` 也在同一事务写入 `PriceChange`（`reason` 可选，默认「单款改价」/「SKU 调价」/「恢复款价」）。**店员端无任何改价接口与入口**（铁律 1）。
+- **模型与迁移**：新模型追加在 `schema.prisma` 末尾；`StockSourceType` 增加 `RETURN`；迁移 `20261221100000_add_m3_returns_stocktake_pricing`（`prisma migrate diff` 生成 + 权限 INSERT：`inventory:adjust`、`pricing:change`、`returnOrder:read`、`returnOrder:create`），`admin-nav.ts`、`seed.ts`、迁移 SQL 三处权限同步。
+- **API 与页面**：tRPC `returnOrder.*`（list/get/returnableOrders/exchangeSkus/create）、`inventory.*`（stocktakeCandidates/stocktakes/stocktake/createStocktake）、`pricing.*`（changeBatch/priceChanges）；员工端 REST `GET/POST /api/retail/staff/returns`、`GET/POST /api/retail/staff/stocktakes`（按门店裁剪）。管理端新增 `/returns`、`/stocktakes`、`/price-changes`；员工端 `/staff` 新增「退换货」「盘点」Tab 与订单卡片「退换货」入口。
+
+**验证**：
+- 全新隔离库 `migrate deploy` 全量迁移通过（含新迁移），`prisma migrate diff --from-config-datasource --to-schema` 输出 `-- This is an empty migration.`（无差异）。
+- `pnpm type-check`、`pnpm lint`、`pnpm format:check` 通过；`pnpm test` 全量通过（api 1320 passed / 49 skipped，shared 与 admin 同跑；含新增 `m3-returns-stocktake-pricing.integration.spec.ts` 10 例真实 PostgreSQL 集成测试与业绩冲销单测）。
+- 集成测试覆盖：退货回补原 SALE 库位、按原成交价退款、原单状态不改写、部分退后可退数量递减、超退/重复明细/非门店单/未支付单/跨店 scope 拒绝、并发超退只成功一次、换货生成新单（系统价/占库/归属操作员工）与换入库存不足整单回滚、业绩按原销售员工冲销、盘点差异 ADJUST 流水与零差异不写流水、实点为负/重复 SKU 拒绝、批量改价审计与缺原因/重复/归档拒绝、单款/SKU 改价审计与恢复款价 null。
+- 浏览器走查（2026-12-20，本地 API + 管理端 + 隔离种子库）：
+  - 管理端 `/price-changes` 批量改价 6 款（8.5 折、原因必填）→ 列表出现同批号 `PC…` 6 条审计（原价/新价/原因/操作人）。
+  - 管理端 `/returns` 对已支付门店单 `SO-SEED-0017` 退货 1 件 → 退款 ¥329.00、生成 `RT…` 退货单，`stock_movements` 出现 `RETURN` 流水（ADMIN 操作），原订单状态仍为已支付。
+  - 管理端 `/stocktakes` 对总仓盘盈 1 件 → 生成 `ST…` 盘点单（系统 8 / 实点 9 / 差异 +1，原因留痕）。
+  - 员工端 `/staff/login` devOpenid `linxiao` 登录 →「盘点」Tab 扫码加入本店 SKU、实点 2 过账生成盘盈 +2；「本店订单」对已支付单登记退货 →「退换货」Tab 出现新退货单；员工端「退换货」Tab 同时可见管理端登记的本店退货。
+  - 截图：`screenshots/m3r-returns.png`、`m3r-stocktakes.png`、`m3r-price-changes.png`、`m3r-staff-returns.png`（已 gitignore）。
+
+**待主人确认的口径**：
+- 退换货：仅门店单走门店退换、原单状态不改写、退款按原成交价快照、换货生成 PENDING 新单（不自动抵扣差价，按正常收款/交付流程）是否符合预期；是否需要在退货单上直接结算差价或支持跨店退货。
+- 盘点：建单即过账（无草稿/复盘/审批环节）、差异必填原因、员工可盘本店是否可接受；是否需要盘点草稿或总部复核。
+- 改价：批量改价仅支持款级价 / SKU 覆盖价且立即生效、原因必填、单款/SKU 改价默认原因；是否需要定时生效/撤销、权限是否收紧到总部特定角色、是否需要重打价签联动。
+- 业绩：退货按退货日期冲销原单销售员工（不回溯调整原销售日、不扣订单数）是否符合考核口径。
 
 ### 4.5 M4 落地记录与验证（2026-12-20，不依赖微信配置部分）
 
