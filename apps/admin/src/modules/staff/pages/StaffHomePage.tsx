@@ -151,6 +151,53 @@ type FollowUpRow = {
   } | null;
 };
 
+type OutreachTaskRow = {
+  id: string;
+  taskType: string;
+  status: string;
+  title: string;
+  draftMessage: string;
+  sentMessage: string | null;
+  customerName: string | null;
+  phone: string | null;
+  skuCode: string | null;
+  createdAt: string;
+  doneAt: string | null;
+};
+
+type StaffStockInterestRow = {
+  id: string;
+  skuCode: string;
+  productName: string;
+  color: string;
+  size: string;
+  customerName: string | null;
+  phone: string | null;
+  note: string | null;
+  status: string;
+  createdAt: string;
+  notifiedAt: string | null;
+};
+
+const OUTREACH_TYPE_LABEL: Record<string, string> = {
+  ARRIVAL_NOTICE: '到货通知',
+  NEW_ARRIVAL: '新品推荐',
+  SEASON_CAMPAIGN: '换季经营',
+  RECALL: '沉默召回',
+};
+
+const OUTREACH_STATUS: Record<string, { label: string; color: string }> = {
+  PENDING: { label: '待确认', color: 'orange' },
+  DONE: { label: '已确认发送', color: 'green' },
+  DISMISSED: { label: '已忽略', color: 'default' },
+};
+
+const STOCK_INTEREST_STATUS: Record<string, { label: string; color: string }> = {
+  PENDING: { label: '等到货', color: 'orange' },
+  NOTIFIED: { label: '已到货 / 已通知', color: 'green' },
+  CANCELLED: { label: '已取消', color: 'default' },
+};
+
 const ORDER_STATUS: Record<string, { label: string; color: string }> = {
   PENDING: { label: '待支付', color: 'orange' },
   PAID: { label: '已支付', color: 'green' },
@@ -200,6 +247,16 @@ export function StaffHomePage() {
   const [submittingTryOn, setSubmittingTryOn] = useState(false);
 
   const [followUps, setFollowUps] = useState<FollowUpRow[]>([]);
+
+  const [outreachTasks, setOutreachTasks] = useState<OutreachTaskRow[]>([]);
+  const [outreachDrafts, setOutreachDrafts] = useState<Record<string, string>>({});
+  const [stockInterests, setStockInterests] = useState<StaffStockInterestRow[]>([]);
+  const [interestOpen, setInterestOpen] = useState(false);
+  const [interestSkuCode, setInterestSkuCode] = useState('');
+  const [interestName, setInterestName] = useState('');
+  const [interestPhone, setInterestPhone] = useState('');
+  const [interestNote, setInterestNote] = useState('');
+  const [submittingInterest, setSubmittingInterest] = useState(false);
 
   const [perf, setPerf] = useState<{
     totals: { orderCount: number; quantity: number; amountFen: number };
@@ -267,6 +324,30 @@ export function StaffHomePage() {
     }
   }, [handleError]);
 
+  const loadOutreachTasks = useCallback(async () => {
+    try {
+      const rows = await staffRequest<OutreachTaskRow[]>('/outreach-tasks');
+      setOutreachTasks(rows);
+      setOutreachDrafts((prev) => {
+        const next = { ...prev };
+        for (const row of rows) {
+          if (next[row.id] === undefined) next[row.id] = row.draftMessage;
+        }
+        return next;
+      });
+    } catch (err) {
+      handleError(err);
+    }
+  }, [handleError]);
+
+  const loadStockInterests = useCallback(async () => {
+    try {
+      setStockInterests(await staffRequest<StaffStockInterestRow[]>('/stock-interests'));
+    } catch (err) {
+      handleError(err);
+    }
+  }, [handleError]);
+
   const loadPerf = useCallback(async () => {
     try {
       setPerf(await staffRequest('/performance/today'));
@@ -289,7 +370,21 @@ export function StaffHomePage() {
       void loadOrders();
     }
     if (tab === 'followups') void loadFollowUps();
-  }, [tab, me, loadOrders, loadTransfers, loadPerf, loadTryOns, loadFollowUps]);
+    if (tab === 'outreach') {
+      void loadOutreachTasks();
+      void loadStockInterests();
+    }
+  }, [
+    tab,
+    me,
+    loadOrders,
+    loadTransfers,
+    loadPerf,
+    loadTryOns,
+    loadFollowUps,
+    loadOutreachTasks,
+    loadStockInterests,
+  ]);
 
   const isWarehouse = me?.store?.type === 'WAREHOUSE';
   const isShop = me?.store?.type === 'SHOP';
@@ -418,6 +513,54 @@ export function StaffHomePage() {
     }
   }
 
+  async function handleOutreachComplete(
+    id: string,
+    action: 'sent' | 'dismissed',
+    sentMessage?: string,
+  ) {
+    try {
+      await staffRequest(`/outreach-tasks/${id}/complete`, {
+        method: 'POST',
+        body: { action, sentMessage },
+      });
+      message.success(action === 'sent' ? '已记录：本人确认已发送' : '已忽略');
+      await loadOutreachTasks();
+    } catch (err) {
+      handleError(err);
+    }
+  }
+
+  function openInterestModal(skuCode = '') {
+    setInterestSkuCode(skuCode);
+    setInterestName('');
+    setInterestPhone('');
+    setInterestNote('');
+    setInterestOpen(true);
+  }
+
+  async function submitStockInterest() {
+    if (!interestSkuCode.trim()) return message.warning('请填写吊牌码');
+    setSubmittingInterest(true);
+    try {
+      await staffRequest('/stock-interests', {
+        method: 'POST',
+        body: {
+          skuCode: interestSkuCode.trim(),
+          customerName: interestName.trim() || undefined,
+          phone: interestPhone.trim() || undefined,
+          note: interestNote.trim() || undefined,
+        },
+      });
+      message.success('已登记缺货，到货后自动生成到货通知任务');
+      setInterestOpen(false);
+      await loadStockInterests();
+    } catch (err) {
+      handleError(err);
+    } finally {
+      setSubmittingInterest(false);
+    }
+  }
+
   if (!me) {
     return <div style={{ padding: 40, textAlign: 'center' }}>加载中…</div>;
   }
@@ -487,6 +630,11 @@ export function StaffHomePage() {
                           <Typography.Text type="secondary">
                             本店库存 {line.storeQuantity}
                           </Typography.Text>
+                          {line.storeQuantity === 0 && (
+                            <Button size="small" onClick={() => openInterestModal(line.skuCode)}>
+                              登记缺货
+                            </Button>
+                          )}
                           <Button
                             size="small"
                             onClick={() =>
@@ -961,6 +1109,124 @@ export function StaffHomePage() {
               ),
             },
             {
+              key: 'outreach',
+              label: '复购任务',
+              children: (
+                <Space direction="vertical" size="middle" style={{ width: '100%' }}>
+                  <Space style={{ width: '100%', justifyContent: 'space-between' }}>
+                    <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+                      系统只生成待办与话术草稿，不自动发送；请本人确认后再联系顾客。
+                    </Typography.Text>
+                    <Button size="small" onClick={() => openInterestModal()}>
+                      登记缺货
+                    </Button>
+                  </Space>
+                  {outreachTasks.length === 0 && (
+                    <Typography.Text type="secondary">暂无复购任务</Typography.Text>
+                  )}
+                  {outreachTasks.map((t) => {
+                    const st = OUTREACH_STATUS[t.status] ?? {
+                      label: t.status,
+                      color: 'default',
+                    };
+                    return (
+                      <Card
+                        key={t.id}
+                        size="small"
+                        title={
+                          <Space wrap>
+                            <Tag color="blue">{OUTREACH_TYPE_LABEL[t.taskType] ?? t.taskType}</Tag>
+                            <Tag color={st.color}>{st.label}</Tag>
+                          </Space>
+                        }
+                        extra={
+                          <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+                            {new Date(t.createdAt).toLocaleString()}
+                          </Typography.Text>
+                        }
+                      >
+                        <Space direction="vertical" size="small" style={{ width: '100%' }}>
+                          <Typography.Text strong>{t.title}</Typography.Text>
+                          <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+                            顾客：{t.customerName || t.phone || '未登记称呼'}
+                            {t.skuCode ? ` · ${t.skuCode}` : ''}
+                          </Typography.Text>
+                          {t.status === 'PENDING' ? (
+                            <>
+                              <Input.TextArea
+                                rows={3}
+                                value={outreachDrafts[t.id] ?? t.draftMessage}
+                                onChange={(e) =>
+                                  setOutreachDrafts((prev) => ({
+                                    ...prev,
+                                    [t.id]: e.target.value,
+                                  }))
+                                }
+                              />
+                              <Space wrap>
+                                <Popconfirm
+                                  title="确认这条消息已由您本人在企微/微信手动发送给顾客？（系统不会自动发送）"
+                                  onConfirm={() =>
+                                    void handleOutreachComplete(
+                                      t.id,
+                                      'sent',
+                                      outreachDrafts[t.id] ?? t.draftMessage,
+                                    )
+                                  }
+                                >
+                                  <Button type="primary" size="small">
+                                    已发送（本人确认）
+                                  </Button>
+                                </Popconfirm>
+                                <Popconfirm
+                                  title="忽略这条任务？"
+                                  onConfirm={() => void handleOutreachComplete(t.id, 'dismissed')}
+                                >
+                                  <Button size="small">忽略</Button>
+                                </Popconfirm>
+                              </Space>
+                            </>
+                          ) : (
+                            <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+                              {t.status === 'DONE' && t.sentMessage
+                                ? `确认文案：${t.sentMessage}`
+                                : '已处理'}
+                              {t.doneAt ? ` · ${new Date(t.doneAt).toLocaleString()}` : ''}
+                            </Typography.Text>
+                          )}
+                        </Space>
+                      </Card>
+                    );
+                  })}
+
+                  <Typography.Text strong>本店缺货登记</Typography.Text>
+                  {stockInterests.length === 0 && (
+                    <Typography.Text type="secondary">暂无缺货登记</Typography.Text>
+                  )}
+                  {stockInterests.map((i) => {
+                    const st = STOCK_INTEREST_STATUS[i.status] ?? {
+                      label: i.status,
+                      color: 'default',
+                    };
+                    return (
+                      <Card key={i.id} size="small">
+                        <Space wrap>
+                          <Tag color={st.color}>{st.label}</Tag>
+                          <Typography.Text strong>
+                            {i.productName} {i.color}/{i.size}
+                          </Typography.Text>
+                          <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+                            {i.skuCode} · {i.customerName || i.phone || '散客'} ·{' '}
+                            {new Date(i.createdAt).toLocaleString()}
+                          </Typography.Text>
+                        </Space>
+                      </Card>
+                    );
+                  })}
+                </Space>
+              ),
+            },
+            {
               key: 'performance',
               label: '今日业绩',
               children: perf ? (
@@ -1011,6 +1277,42 @@ export function StaffHomePage() {
             )}
           </Space>
         )}
+      </Modal>
+
+      <Modal
+        title="登记缺货"
+        open={interestOpen}
+        onCancel={() => setInterestOpen(false)}
+        onOk={() => void submitStockInterest()}
+        confirmLoading={submittingInterest}
+        okText="保存登记"
+      >
+        <Space direction="vertical" style={{ width: '100%' }}>
+          <Input
+            placeholder="吊牌码 / SKU 码"
+            value={interestSkuCode}
+            onChange={(e) => setInterestSkuCode(e.target.value)}
+          />
+          <Input
+            placeholder="顾客称呼（选填）"
+            value={interestName}
+            onChange={(e) => setInterestName(e.target.value)}
+          />
+          <Input
+            placeholder="手机号 / 微信备注（选填）"
+            value={interestPhone}
+            onChange={(e) => setInterestPhone(e.target.value)}
+          />
+          <Input.TextArea
+            rows={2}
+            placeholder="备注（如：想要黑色 M 码）"
+            value={interestNote}
+            onChange={(e) => setInterestNote(e.target.value)}
+          />
+          <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+            到货后系统只生成到货通知草稿，由本人确认后再联系顾客。
+          </Typography.Text>
+        </Space>
       </Modal>
     </div>
   );

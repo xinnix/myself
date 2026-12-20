@@ -201,6 +201,7 @@ export const CopilotTaskTypeOptions = [
   { label: 'ESCALATION', value: 'ESCALATION' },
   { label: 'AFTERSALE_FOLLOW_UP', value: 'AFTERSALE_FOLLOW_UP' },
   { label: 'WELCOME_FOLLOW_UP', value: 'WELCOME_FOLLOW_UP' },
+  { label: 'WEAR_FOLLOW_UP', value: 'WEAR_FOLLOW_UP' },
 ] as const;
 
 export const CopilotTaskSourceTypeOptions = [
@@ -404,4 +405,68 @@ export const StockSourceTypeOptions = [
   { label: 'STOCKTAKE', value: 'STOCKTAKE' },
   { label: 'IMPORT', value: 'IMPORT' },
   { label: 'PURCHASE', value: 'PURCHASE' },
+] as const;
+
+export const PurchaseOrderStatusOptions = [
+  { label: '草稿', value: 'DRAFT' },
+  { label: 'SUBMITTED', value: 'SUBMITTED' },
+  { label: 'PARTIAL', value: 'PARTIAL' },
+  { label: 'RECEIVED', value: 'RECEIVED' },
+  { label: 'CLOSED', value: 'CLOSED' },
+  { label: '已取消', value: 'CANCELLED' },
+] as const;
+
+export const TransferStatusOptions = [
+  { label: '草稿', value: 'DRAFT' },
+  { label: 'PICKING', value: 'PICKING' },
+  { label: '已发货', value: 'SHIPPED' },
+  { label: 'RECEIVED', value: 'RECEIVED' },
+  { label: 'CLOSED', value: 'CLOSED' },
+  { label: '已取消', value: 'CANCELLED' },
+] as const;
+
+export const OfflinePaymentMethodOptions = [
+  { label: 'CASH', value: 'CASH' },
+  { label: 'ALIPAY', value: 'ALIPAY' },
+] as const;
+
+export const TryOnFitOptions = [
+  { label: 'TOO_LARGE', value: 'TOO_LARGE' },
+  { label: 'EXACT', value: 'EXACT' },
+  { label: 'TOO_SMALL', value: 'TOO_SMALL' },
+] as const;
+
+export const RetailFollowUpTaskTypeOptions = [
+  { label: 'WEAR_FOLLOW_UP', value: 'WEAR_FOLLOW_UP' },
+] as const;
+
+export const RetailFollowUpTaskStatusOptions = [
+  { label: '待处理', value: 'PENDING' },
+  { label: 'DONE', value: 'DONE' },
+  { label: 'DISMISSED', value: 'DISMISSED' },
+] as const;
+
+export const StockInterestStatusOptions = [
+  { label: '待处理', value: 'PENDING' },
+  { label: 'NOTIFIED', value: 'NOTIFIED' },
+  { label: '已取消', value: 'CANCELLED' },
+] as const;
+
+export const StockInterestSourceOptions = [
+  { label: 'STAFF', value: 'STAFF' },
+  { label: 'TRYON', value: 'TRYON' },
+  { label: 'ADMIN', value: 'ADMIN' },
+] as const;
+
+export const RetailOutreachTaskTypeOptions = [
+  { label: 'ARRIVAL_NOTICE', value: 'ARRIVAL_NOTICE' },
+  { label: 'NEW_ARRIVAL', value: 'NEW_ARRIVAL' },
+  { label: 'SEASON_CAMPAIGN', value: 'SEASON_CAMPAIGN' },
+  { label: 'RECALL', value: 'RECALL' },
+] as const;
+
+export const RetailOutreachTaskStatusOptions = [
+  { label: '待处理', value: 'PENDING' },
+  { label: 'DONE', value: 'DONE' },
+  { label: 'DISMISSED', value: 'DISMISSED' },
 ] as const;

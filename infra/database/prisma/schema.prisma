@@ -130,6 +130,8 @@ model User {
   serviceReminders       UserServiceReminder[]
   memories               ContactMemory[]       @relation("ContactMemoryUser")
   tryOnFeedbacks         TryOnFeedback[]       @relation("TryOnFeedbackUser")
+  stockInterests         StockInterest[]       @relation("StockInterestUser")
+  outreachTasks          RetailOutreachTask[]  @relation("RetailOutreachTaskUser")
 
   @@index([openid])
   @@index([email])
@@ -638,6 +640,8 @@ model Contact {
   copilotTasks   CopilotTask[]
   memories       ContactMemory[]
   tryOnFeedbacks TryOnFeedback[]       @relation("TryOnFeedbackContact")
+  stockInterests StockInterest[]       @relation("StockInterestContact")
+  outreachTasks  RetailOutreachTask[]  @relation("RetailOutreachTaskContact")
   user           User?                 @relation(fields: [userId], references: [id], onDelete: SetNull)
   owner          Employee?             @relation(fields: [ownerEmployeeId], references: [id], onDelete: SetNull)
 
@@ -1028,6 +1032,7 @@ model Product {
   cartItems       CartItem[]       @relation("CartItemProduct")
   couponTemplates CouponTemplate[]
   tryOnFeedbacks  TryOnFeedback[]  @relation("TryOnFeedbackProduct")
+  outreachTasks   RetailOutreachTask[] @relation("RetailOutreachTaskProduct")
 
   @@index([slug])
   @@index([status])
@@ -1136,6 +1141,8 @@ model Store {
   transfersFrom  StockTransfer[] @relation("StockTransferFrom")
   transfersTo    StockTransfer[] @relation("StockTransferTo")
   tryOnFeedbacks TryOnFeedback[] @relation("TryOnFeedbackStore")
+  stockInterests StockInterest[]   @relation("StockInterestStore")
+  outreachTasks  RetailOutreachTask[] @relation("RetailOutreachTaskStore")
 
   @@index([status])
   @@index([deletedAt])
@@ -1361,6 +1368,7 @@ model Employee {
   advisorAssignments   AdvisorAssignment[] // 专属顾问分配单（客户-顾问关系）
   tryOnFeedbacks       TryOnFeedback[]      @relation("TryOnFeedbackEmployee")
   retailFollowUpTasks  RetailFollowUpTask[] @relation("RetailFollowUpTaskAssignee")
+  outreachTasks        RetailOutreachTask[] @relation("RetailOutreachTaskAssignee")
 
   @@index([isActive, sort])
   @@map("employees")
@@ -2440,6 +2448,8 @@ model ProductSku {
   printJobs          PrintJob[]          @relation("PrintJobs")
   transferItems      StockTransferItem[] @relation("StockTransferItems")
   tryOnFeedbacks     TryOnFeedback[]     @relation("TryOnFeedbackSku")
+  stockInterests     StockInterest[]     @relation("StockInterestSku")
+  outreachTasks      RetailOutreachTask[] @relation("RetailOutreachTaskSku")
 
   @@unique([productId, color, size])
   @@index([productId])
@@ -2839,4 +2849,136 @@ model RetailFollowUpTask {
   @@index([status, dueAt])
   @@index([storeId, status])
   @@map("retail_follow_up_tasks")
+}
+
+
+// ============================================
+// 服装线零售 (Retail) —— M5 复购经营
+// 方案：docs/apparel/assessment.md §7、§8；实施计划 M5
+// ============================================
+
+enum StockInterestStatus {
+  PENDING // 等到货
+  NOTIFIED // 已到货并生成通知任务
+  CANCELLED // 顾客取消/不再需要
+}
+
+enum StockInterestSource {
+  STAFF // 员工端登记
+  TRYON // 试穿未买顺带登记
+  ADMIN // 管理端登记
+}
+
+/// 缺货登记：顾客想要的 SKU 在某库位无货时登记，货到该库位后自动生成到货通知任务。
+model StockInterest {
+  id            String              @id @default(cuid())
+  storeId       String              @map("store_id")
+  skuId         String              @map("sku_id")
+  skuCode       String              @map("sku_code") // 吊牌码快照
+  productName   String              @map("product_name") // 品名快照
+  color         String
+  size          String
+  userId        String?             @map("user_id")
+  contactId     String?             @map("contact_id")
+  customerName  String?             @map("customer_name")
+  phone         String?
+  note          String?
+  source        StockInterestSource @default(STAFF)
+  status        StockInterestStatus @default(PENDING)
+  createdById   String?             @map("created_by_id")
+  createdByType String?             @map("created_by_type") // ADMIN / EMPLOYEE
+  notifiedAt    DateTime?           @map("notified_at")
+  createdAt     DateTime            @default(now()) @map("created_at")
+  updatedAt     DateTime            @updatedAt @map("updated_at")
+
+  store   Store               @relation("StockInterestStore", fields: [storeId], references: [id])
+  sku     ProductSku          @relation("StockInterestSku", fields: [skuId], references: [id])
+  user    User?               @relation("StockInterestUser", fields: [userId], references: [id], onDelete: SetNull)
+  contact Contact?            @relation("StockInterestContact", fields: [contactId], references: [id], onDelete: SetNull)
+  tasks   RetailOutreachTask[]
+
+  @@index([storeId, status])
+  @@index([skuId, status])
+  @@index([userId, status])
+  @@index([contactId, status])
+  @@index([createdAt])
+  @@map("stock_interests")
+}
+
+enum RetailOutreachTaskType {
+  ARRIVAL_NOTICE // 缺货到货通知
+  NEW_ARRIVAL // 新品推荐
+  SEASON_CAMPAIGN // 换季经营
+  RECALL // 沉默召回
+}
+
+enum RetailOutreachTaskStatus {
+  PENDING
+  DONE
+  DISMISSED
+}
+
+/// 复购经营任务（M5）：系统只按规则起草，店员本人确认后才算完成；系统绝不自动发送消息。
+/// 幂等键 dedupeKey 唯一（ARRIVAL:{interestId} / NEW_ARRIVAL:{productId}:{customerKey} /
+/// SEASON:{campaignId}:{customerKey} / RECALL:{customerKey}:{lastOrderId}）。
+model RetailOutreachTask {
+  id              String                    @id @default(cuid())
+  taskType        RetailOutreachTaskType    @map("task_type")
+  status          RetailOutreachTaskStatus  @default(PENDING)
+  dedupeKey       String                    @unique @map("dedupe_key")
+  title           String
+  draftMessage    String                    @db.Text @map("draft_message") // 系统起草文案
+  sentMessage     String?                   @db.Text @map("sent_message") // 店员确认后实际发送的文案（可编辑）
+  payload         Json?
+  userId          String?                   @map("user_id")
+  contactId       String?                   @map("contact_id")
+  customerName    String?                   @map("customer_name")
+  phone           String?
+  assigneeId      String?                   @map("assignee_id")
+  storeId         String?                   @map("store_id")
+  productId       String?                   @map("product_id")
+  skuId           String?                   @map("sku_id")
+  skuCode         String?                   @map("sku_code")
+  campaignId      String?                   @map("campaign_id")
+  stockInterestId String?                   @map("stock_interest_id")
+  dueAt           DateTime?                 @map("due_at")
+  doneAt          DateTime?                 @map("done_at")
+  handledBy       String?                   @map("handled_by")
+  createdAt       DateTime                  @default(now()) @map("created_at")
+  updatedAt       DateTime                  @updatedAt @map("updated_at")
+
+  user          User?            @relation("RetailOutreachTaskUser", fields: [userId], references: [id], onDelete: SetNull)
+  contact       Contact?         @relation("RetailOutreachTaskContact", fields: [contactId], references: [id], onDelete: SetNull)
+  assignee      Employee?        @relation("RetailOutreachTaskAssignee", fields: [assigneeId], references: [id], onDelete: SetNull)
+  store         Store?           @relation("RetailOutreachTaskStore", fields: [storeId], references: [id], onDelete: SetNull)
+  product       Product?         @relation("RetailOutreachTaskProduct", fields: [productId], references: [id], onDelete: SetNull)
+  sku           ProductSku?      @relation("RetailOutreachTaskSku", fields: [skuId], references: [id], onDelete: SetNull)
+  campaign      RetailCampaign?  @relation(fields: [campaignId], references: [id], onDelete: SetNull)
+  stockInterest StockInterest?   @relation(fields: [stockInterestId], references: [id], onDelete: SetNull)
+
+  @@index([assigneeId, status])
+  @@index([storeId, status])
+  @@index([taskType, status])
+  @@index([status, dueAt])
+  @@index([createdAt])
+  @@map("retail_outreach_tasks")
+}
+
+/// 换季经营草稿（M5）：管理端按季节/品类/尺码圈定顾客，只生成任务草稿，不发送。
+model RetailCampaign {
+  id              String   @id @default(cuid())
+  name            String
+  type            String   @default("SEASON")
+  season          String?
+  category        String?
+  size            String?
+  messageTemplate String   @db.Text @map("message_template")
+  targetCount     Int      @default(0) @map("target_count")
+  createdById     String?  @map("created_by_id")
+  createdAt       DateTime @default(now()) @map("created_at")
+
+  tasks RetailOutreachTask[]
+
+  @@index([createdAt])
+  @@map("retail_campaigns")
 }

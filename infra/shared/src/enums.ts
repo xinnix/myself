@@ -328,3 +328,29 @@ export type TransferStatus = z.infer<typeof TransferStatusEnum>;
 
 export const OfflinePaymentMethodEnum = z.enum(['CASH', 'ALIPAY']);
 export type OfflinePaymentMethod = z.infer<typeof OfflinePaymentMethodEnum>;
+
+export const TryOnFitEnum = z.enum(['TOO_LARGE', 'EXACT', 'TOO_SMALL']);
+export type TryOnFit = z.infer<typeof TryOnFitEnum>;
+
+export const RetailFollowUpTaskTypeEnum = z.enum(['WEAR_FOLLOW_UP']);
+export type RetailFollowUpTaskType = z.infer<typeof RetailFollowUpTaskTypeEnum>;
+
+export const RetailFollowUpTaskStatusEnum = z.enum(['PENDING', 'DONE', 'DISMISSED']);
+export type RetailFollowUpTaskStatus = z.infer<typeof RetailFollowUpTaskStatusEnum>;
+
+export const StockInterestStatusEnum = z.enum(['PENDING', 'NOTIFIED', 'CANCELLED']);
+export type StockInterestStatus = z.infer<typeof StockInterestStatusEnum>;
+
+export const StockInterestSourceEnum = z.enum(['STAFF', 'TRYON', 'ADMIN']);
+export type StockInterestSource = z.infer<typeof StockInterestSourceEnum>;
+
+export const RetailOutreachTaskTypeEnum = z.enum([
+  'ARRIVAL_NOTICE',
+  'NEW_ARRIVAL',
+  'SEASON_CAMPAIGN',
+  'RECALL',
+]);
+export type RetailOutreachTaskType = z.infer<typeof RetailOutreachTaskTypeEnum>;
+
+export const RetailOutreachTaskStatusEnum = z.enum(['PENDING', 'DONE', 'DISMISSED']);
+export type RetailOutreachTaskStatus = z.infer<typeof RetailOutreachTaskStatusEnum>;

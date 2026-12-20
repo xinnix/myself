@@ -8,6 +8,7 @@ import type {
 import { randomBytes } from 'crypto';
 import { PrismaService } from '../../../prisma/prisma.service';
 import { StockService } from './stock.service';
+import { StockInterestService } from './stock-interest.service';
 
 export interface TransferOperator {
   type: 'ADMIN' | 'EMPLOYEE';
@@ -32,6 +33,7 @@ export class TransferService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly stockService: StockService,
+    private readonly stockInterestService?: StockInterestService,
   ) {}
 
   private baseInclude = {
@@ -422,6 +424,15 @@ export class TransferService {
           operatorId: operator.id,
           remark: u.differenceQty > 0 ? `门店收货（差异 ${u.differenceQty} 件）` : '门店收货',
         });
+      }
+
+      // M5 到货提醒：同一事务内匹配本店缺货登记并生成到货通知任务（系统只起草）
+      if (this.stockInterestService) {
+        await this.stockInterestService.notifyArrival(
+          tx,
+          transfer.toLocationId,
+          sorted.map((u) => ({ skuId: u.item.skuId, quantity: u.receivedQty })),
+        );
       }
     });
     return this.get(id);

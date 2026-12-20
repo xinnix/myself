@@ -56,6 +56,11 @@ import { LabelPrintPage } from './modules/labels';
 import { TransferListPage } from './modules/transfers';
 import { PerformancePage } from './modules/performance';
 import { TryOnListPage, FollowUpListPage } from './modules/connect';
+import {
+  RepurchaseDashboardPage,
+  OutreachTaskListPage,
+  StockInterestListPage,
+} from './modules/repurchase';
 import { StaffAccessPage } from './modules/staff-access';
 import { StaffLoginPage, StaffHomePage } from './modules/staff';
 import { ArticleListPage, ArticleCommentListPage } from './modules/article';
@@ -115,6 +120,9 @@ const PAGE_ELEMENTS: Record<string, React.ReactElement> = {
   '/performance': <PerformancePage />,
   '/try-ons': <TryOnListPage />,
   '/followups': <FollowUpListPage />,
+  '/repurchase': <RepurchaseDashboardPage />,
+  '/outreach-tasks': <OutreachTaskListPage />,
+  '/stock-interests': <StockInterestListPage />,
   '/staff-access': <StaffAccessPage />,
   '/external-orders': <ExternalOrderListPage />,
   '/stores': <StoreListPage />,
