@@ -11,8 +11,18 @@ function createService(opts?: {
     quantity: number;
     amountFen: string | number;
   }>;
+  returnRows?: Array<{
+    day: string;
+    employeeId: string;
+    storeId: string | null;
+    quantity: number;
+    amountFen: string | number;
+  }>;
 }) {
-  const queryRawUnsafe = vi.fn(async (..._args: unknown[]) => opts?.rows ?? []);
+  const queryRawUnsafe = vi.fn(async (...args: unknown[]) => {
+    const sql = String(args[0]);
+    return sql.includes('FROM return_orders') ? (opts?.returnRows ?? []) : (opts?.rows ?? []);
+  });
   const prisma: any = {
     $queryRawUnsafe: queryRawUnsafe,
     employee: {
@@ -84,6 +94,62 @@ describe('PerformanceService.summary', () => {
       },
     ]);
     expect(result.totals).toEqual({ amountFen: 79700, orderCount: 3, quantity: 4 });
+  });
+
+  it('退货按退货日期冲销原销售员工的件数与金额，订单数不扣', async () => {
+    const { service } = createService({
+      rows: [
+        {
+          day: '2026-12-20',
+          employeeId: 'emp1',
+          storeId: 'store1',
+          orderCount: 2,
+          quantity: 3,
+          amountFen: '59800',
+        },
+      ],
+      returnRows: [
+        {
+          day: '2026-12-20',
+          employeeId: 'emp1',
+          storeId: 'store1',
+          quantity: 1,
+          amountFen: '19900',
+        },
+        {
+          day: '2026-12-21',
+          employeeId: 'emp1',
+          storeId: 'store1',
+          quantity: 1,
+          amountFen: '19900',
+        },
+      ],
+    });
+
+    const result = await service.summary({});
+    expect(result.rows).toEqual([
+      {
+        date: '2026-12-21',
+        employeeId: 'emp1',
+        employeeName: '张三',
+        storeId: 'store1',
+        storeName: '一店',
+        orderCount: 0,
+        quantity: -1,
+        amountFen: -19900,
+      },
+      {
+        date: '2026-12-20',
+        employeeId: 'emp1',
+        employeeName: '张三',
+        storeId: 'store1',
+        storeName: '一店',
+        orderCount: 2,
+        quantity: 2,
+        amountFen: 39900,
+      },
+    ]);
+    expect(result.totals).toEqual({ amountFen: 20000, orderCount: 2, quantity: 1 });
   });
 
   it('日期/门店/员工筛选条件与参数顺序一致', async () => {

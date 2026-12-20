@@ -1,12 +1,24 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { Prisma } from '@myself/database';
-import type { ApplyPricingInput, SetProductPriceInput, SetSkuPriceInput } from '@myself/shared';
+import type {
+  ApplyPricingInput,
+  BatchChangePriceInput,
+  SetProductPriceInput,
+  SetSkuPriceInput,
+} from '@myself/shared';
+import { randomBytes } from 'crypto';
 import { PrismaService } from '../../../prisma/prisma.service';
 
 export type PricingStage = 'pending' | 'priced' | 'published';
 
 export function suggestedPriceFen(costFen: number, multiplier: number): number {
   return Math.max(1, Math.round(costFen * multiplier));
+}
+
+function generatePriceBatchNo(): string {
+  const date = new Date().toISOString().slice(2, 10).replace(/-/g, '');
+  const random = randomBytes(3).toString('hex').toUpperCase();
+  return `PC${date}${random}`;
 }
 
 @Injectable()
@@ -137,18 +149,41 @@ export class PricingService {
   async setProductPrice(input: SetProductPriceInput, operatorId?: string) {
     const product = await this.prisma.product.findUnique({
       where: { id: input.productId },
-      select: { id: true, name: true, deletedAt: true, pricedAt: true, status: true },
+      select: {
+        id: true,
+        name: true,
+        priceFen: true,
+        deletedAt: true,
+        pricedAt: true,
+        status: true,
+      },
     });
     if (!product || product.deletedAt) throw new NotFoundException('商品不存在');
     if (product.status === 'ARCHIVED') throw new BadRequestException('已归档商品不能定价');
-    const updated = await this.prisma.product.update({
-      where: { id: product.id },
-      data: {
-        priceFen: input.priceFen,
-        pricedAt: product.pricedAt ?? new Date(),
-        updatedById: operatorId ?? null,
-      },
-      select: { id: true, name: true, priceFen: true, pricedAt: true },
+    const batchNo = generatePriceBatchNo();
+    const updated = await this.prisma.$transaction(async (tx) => {
+      const row = await tx.product.update({
+        where: { id: product.id },
+        data: {
+          priceFen: input.priceFen,
+          pricedAt: product.pricedAt ?? new Date(),
+          updatedById: operatorId ?? null,
+        },
+        select: { id: true, name: true, priceFen: true, pricedAt: true },
+      });
+      await tx.priceChange.create({
+        data: {
+          batchNo,
+          targetType: 'PRODUCT',
+          productId: product.id,
+          productName: product.name,
+          oldPriceFen: product.priceFen,
+          newPriceFen: input.priceFen,
+          reason: input.reason?.trim() || '单款改价',
+          operatorId: operatorId ?? null,
+        },
+      });
+      return row;
     });
     return updated;
   }
@@ -160,25 +195,182 @@ export class PricingService {
       select: {
         id: true,
         skuCode: true,
+        priceFen: true,
         isPlaceholder: true,
         deletedAt: true,
-        product: { select: { id: true, pricedAt: true, deletedAt: true } },
+        product: {
+          select: { id: true, name: true, priceFen: true, pricedAt: true, deletedAt: true },
+        },
       },
     });
     if (!sku || sku.deletedAt || sku.product.deletedAt) throw new NotFoundException('SKU 不存在');
     if (sku.isPlaceholder) throw new BadRequestException('存量默认 SKU 不能调价');
-    const updated = await this.prisma.productSku.update({
-      where: { id: sku.id },
-      data: { priceFen: input.priceFen },
-      select: { id: true, skuCode: true, color: true, size: true, priceFen: true },
-    });
-    if (input.priceFen !== null && !sku.product.pricedAt) {
-      await this.prisma.product.update({
-        where: { id: sku.product.id },
-        data: { pricedAt: new Date(), updatedById: operatorId ?? null },
+    const batchNo = generatePriceBatchNo();
+    const updated = await this.prisma.$transaction(async (tx) => {
+      const row = await tx.productSku.update({
+        where: { id: sku.id },
+        data: { priceFen: input.priceFen },
+        select: { id: true, skuCode: true, color: true, size: true, priceFen: true },
       });
-    }
+      await tx.priceChange.create({
+        data: {
+          batchNo,
+          targetType: 'SKU',
+          productId: sku.product.id,
+          skuId: sku.id,
+          skuCode: sku.skuCode,
+          productName: sku.product.name,
+          oldPriceFen: sku.priceFen,
+          newPriceFen: input.priceFen,
+          reason: input.reason?.trim() || (input.priceFen === null ? '恢复款价' : 'SKU 调价'),
+          operatorId: operatorId ?? null,
+        },
+      });
+      if (input.priceFen !== null && !sku.product.pricedAt) {
+        await tx.product.update({
+          where: { id: sku.product.id },
+          data: { pricedAt: new Date(), updatedById: operatorId ?? null },
+        });
+      }
+      return row;
+    });
     return updated;
+  }
+
+  /**
+   * 批量改价（促销 / 换季调价）：改价立即生效，历史订单仍按下单价格快照；
+   * 仅支持款级价（PRODUCT）与 SKU 覆盖价（SKU）两种生效范围，全量写 PriceChange 审计。
+   */
+  async changeBatch(input: BatchChangePriceInput, operatorId?: string) {
+    const reason = input.reason?.trim();
+    if (!reason) throw new BadRequestException('请填写改价原因');
+    const seen = new Set<string>();
+    for (const item of input.items) {
+      const key = `${item.targetType}:${item.targetId}`;
+      if (seen.has(key)) throw new BadRequestException('同一改价对象不能重复');
+      seen.add(key);
+    }
+    const batchNo = generatePriceBatchNo();
+
+    await this.prisma.$transaction(async (tx) => {
+      for (const item of input.items) {
+        if (item.targetType === 'PRODUCT') {
+          const product = await tx.product.findUnique({
+            where: { id: item.targetId },
+            select: {
+              id: true,
+              name: true,
+              priceFen: true,
+              pricedAt: true,
+              status: true,
+              deletedAt: true,
+            },
+          });
+          if (!product || product.deletedAt) throw new NotFoundException('商品不存在');
+          if (product.status === 'ARCHIVED') throw new BadRequestException('已归档商品不能改价');
+          await tx.product.update({
+            where: { id: product.id },
+            data: {
+              priceFen: item.newPriceFen,
+              pricedAt: product.pricedAt ?? new Date(),
+              updatedById: operatorId ?? null,
+            },
+          });
+          await tx.priceChange.create({
+            data: {
+              batchNo,
+              targetType: 'PRODUCT',
+              productId: product.id,
+              productName: product.name,
+              oldPriceFen: product.priceFen,
+              newPriceFen: item.newPriceFen,
+              reason,
+              operatorId: operatorId ?? null,
+            },
+          });
+        } else {
+          const sku = await tx.productSku.findUnique({
+            where: { id: item.targetId },
+            select: {
+              id: true,
+              skuCode: true,
+              priceFen: true,
+              isPlaceholder: true,
+              deletedAt: true,
+              product: { select: { id: true, name: true, status: true, deletedAt: true } },
+            },
+          });
+          if (!sku || sku.deletedAt || sku.product.deletedAt) {
+            throw new NotFoundException('SKU 不存在');
+          }
+          if (sku.isPlaceholder) throw new BadRequestException('存量默认 SKU 不能改价');
+          if (sku.product.status === 'ARCHIVED') {
+            throw new BadRequestException('已归档商品不能改价');
+          }
+          await tx.productSku.update({
+            where: { id: sku.id },
+            data: { priceFen: item.newPriceFen },
+          });
+          await tx.priceChange.create({
+            data: {
+              batchNo,
+              targetType: 'SKU',
+              productId: sku.product.id,
+              skuId: sku.id,
+              skuCode: sku.skuCode,
+              productName: sku.product.name,
+              oldPriceFen: sku.priceFen,
+              newPriceFen: item.newPriceFen,
+              reason,
+              operatorId: operatorId ?? null,
+            },
+          });
+        }
+      }
+    });
+    return { count: input.items.length, batchNo };
+  }
+
+  /** 改价审计记录列表（只读） */
+  async listPriceChanges(params: {
+    page?: number;
+    pageSize?: number;
+    targetType?: 'PRODUCT' | 'SKU';
+    batchNo?: string;
+    productId?: string;
+    skuId?: string;
+    search?: string;
+  }) {
+    const page = Math.max(1, params.page ?? 1);
+    const pageSize = Math.min(100, Math.max(1, params.pageSize ?? 20));
+    const where: Prisma.PriceChangeWhereInput = {};
+    if (params.targetType) where.targetType = params.targetType;
+    if (params.batchNo) where.batchNo = params.batchNo;
+    if (params.productId) where.productId = params.productId;
+    if (params.skuId) where.skuId = params.skuId;
+    if (params.search) {
+      const search = params.search;
+      where.OR = [
+        { productName: { contains: search, mode: 'insensitive' } },
+        { skuCode: { contains: search, mode: 'insensitive' } },
+        { reason: { contains: search, mode: 'insensitive' } },
+        { batchNo: { contains: search, mode: 'insensitive' } },
+      ];
+    }
+    const [items, total] = await Promise.all([
+      this.prisma.priceChange.findMany({
+        where,
+        skip: (page - 1) * pageSize,
+        take: pageSize,
+        orderBy: { createdAt: 'desc' },
+        include: {
+          product: { select: { id: true, name: true, styleNo: true } },
+          sku: { select: { id: true, skuCode: true, color: true, size: true } },
+        },
+      }),
+      this.prisma.priceChange.count({ where }),
+    ]);
+    return { items, total, page, pageSize, totalPages: Math.ceil(total / pageSize) };
   }
 
   /** 上架：款置为 ACTIVE（线上线下同时可售）。要求已定价且至少一个 SKU */

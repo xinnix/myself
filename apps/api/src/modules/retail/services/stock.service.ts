@@ -264,6 +264,57 @@ export class StockService {
     return map;
   }
 
+  /** 盘点候选 SKU：返回当前库位余额（无余额行显示 0），供管理端盘点选品 */
+  async listStocktakeCandidates(params: {
+    locationId: string;
+    search?: string;
+    pageSize?: number;
+  }) {
+    const pageSize = Math.min(100, Math.max(1, params.pageSize ?? 50));
+    const where: Prisma.ProductSkuWhereInput = {
+      deletedAt: null,
+      isPlaceholder: false,
+      product: { deletedAt: null },
+    };
+    if (params.search) {
+      const search = params.search;
+      where.OR = [
+        { skuCode: { contains: search, mode: 'insensitive' } },
+        { color: { contains: search, mode: 'insensitive' } },
+        { size: { contains: search, mode: 'insensitive' } },
+        { product: { name: { contains: search, mode: 'insensitive' } } },
+      ];
+    }
+    const skus = await this.prisma.productSku.findMany({
+      where,
+      orderBy: [{ skuCode: 'asc' }],
+      take: pageSize,
+      select: {
+        id: true,
+        skuCode: true,
+        color: true,
+        size: true,
+        status: true,
+        product: { select: { id: true, name: true, styleNo: true } },
+        balances: {
+          where: { locationId: params.locationId },
+          select: { quantity: true },
+          take: 1,
+        },
+      },
+    });
+    return skus.map((s) => ({
+      skuId: s.id,
+      skuCode: s.skuCode,
+      color: s.color,
+      size: s.size,
+      status: s.status,
+      productName: s.product.name,
+      styleNo: s.product.styleNo,
+      systemQty: s.balances[0]?.quantity ?? 0,
+    }));
+  }
+
   async listBalances(params: {
     page?: number;
     pageSize?: number;

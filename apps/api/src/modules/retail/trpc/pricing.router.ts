@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import {
   ApplyPricingSchema,
+  BatchChangePriceSchema,
   PublishProductsSchema,
   SetProductPriceSchema,
   SetSkuPriceSchema,
@@ -40,6 +41,33 @@ export const pricingRouter = router({
   setSkuPrice: permissionProcedure('pricing', 'update')
     .input(SetSkuPriceSchema)
     .mutation(async ({ input, ctx }) => getPricingService().setSkuPrice(input, ctx.user?.id)),
+
+  /** 批量改价（促销 / 换季）：独立权限 pricing:change，必须填写原因并全量审计 */
+  changeBatch: permissionProcedure('pricing', 'change')
+    .input(BatchChangePriceSchema)
+    .mutation(async ({ input, ctx }) => getPricingService().changeBatch(input, ctx.user?.id)),
+
+  priceChanges: permissionProcedure('pricing', 'read')
+    .input(
+      z
+        .object({
+          page: z.number().int().positive().optional(),
+          pageSize: z.number().int().positive().max(100).optional(),
+          limit: z.number().int().positive().max(100).optional(),
+          targetType: z.enum(['PRODUCT', 'SKU']).optional(),
+          batchNo: z.string().optional(),
+          productId: z.string().optional(),
+          skuId: z.string().optional(),
+          search: z.string().optional(),
+        })
+        .optional(),
+    )
+    .query(async ({ input }) =>
+      getPricingService().listPriceChanges({
+        ...(input ?? {}),
+        pageSize: input?.pageSize ?? input?.limit,
+      }),
+    ),
 
   publish: permissionProcedure('pricing', 'update')
     .input(PublishProductsSchema)

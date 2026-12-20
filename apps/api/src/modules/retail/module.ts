@@ -13,6 +13,8 @@ import { TryOnService } from './services/try-on.service';
 import { StockInterestService } from './services/stock-interest.service';
 import { OutreachTaskService } from './services/outreach-task.service';
 import { RepurchaseDashboardService } from './services/repurchase-dashboard.service';
+import { ReturnOrderService } from './services/return-order.service';
+import { StocktakeService } from './services/stocktake.service';
 import { RetailController } from './rest/retail.controller';
 import { RetailCatalogController } from './rest/retail-catalog.controller';
 import { StaffController } from './rest/staff.controller';
@@ -39,6 +41,8 @@ import { LlmClientService } from '../../shared/services/llm-client.service';
     StockInterestService,
     OutreachTaskService,
     RepurchaseDashboardService,
+    ReturnOrderService,
+    StocktakeService,
     StaffAuthGuard,
     // 上游模块不导出，按 moment/knowledge 先例自行 re-provide
     FileStorageService,
@@ -59,6 +63,8 @@ import { LlmClientService } from '../../shared/services/llm-client.service';
     StockInterestService,
     OutreachTaskService,
     RepurchaseDashboardService,
+    ReturnOrderService,
+    StocktakeService,
     StaffAuthGuard,
   ],
 })
