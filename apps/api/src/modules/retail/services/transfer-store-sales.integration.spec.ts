@@ -441,5 +441,39 @@ describeDb('M3 调拨与门店销售（真实 PostgreSQL）', () => {
       });
       expect(result.totals).toEqual({ amountFen: 39800, orderCount: 1, quantity: 2 });
     });
+
+    it('PostgreSQL 会话时区为 UTC 时仍按 Asia/Shanghai 自然日分组', async () => {
+      const order = await prisma.order.findFirstOrThrow({
+        where: {
+          orderNo: { startsWith: orderPrefix },
+          salesEmployeeId: employeeId,
+          status: 'COMPLETED',
+        },
+        select: { id: true },
+      });
+      // 16:30Z = 上海次日 00:30，单次 AT TIME ZONE 'Asia/Shanghai' 在 UTC 会话下会落到前一天
+      await prisma.order.update({
+        where: { id: order.id },
+        data: { createdAt: new Date('2026-12-19T16:30:00.000Z') },
+      });
+
+      const rows = await prisma.$transaction(async (tx) => {
+        await tx.$executeRawUnsafe(`SET LOCAL TIME ZONE 'UTC'`);
+        const service = new PerformanceService({
+          $queryRawUnsafe: (sql: string, ...params: unknown[]) =>
+            (tx as any).$queryRawUnsafe(sql, ...params),
+          employee: {
+            findMany: async () => [{ id: employeeId, name: `M3店员-${suffix}` }],
+          },
+          store: {
+            findMany: async () => [{ id: shopId, name: `M3测试门店A-${suffix}` }],
+          },
+        } as any);
+        return (await service.summary({ employeeId })).rows;
+      });
+
+      expect(rows).toHaveLength(1);
+      expect(rows[0].date).toBe('2026-12-20');
+    });
   });
 });
