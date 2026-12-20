@@ -313,3 +313,16 @@ export const PurchaseOrderStatusEnum = z.enum([
   'CANCELLED',
 ]);
 export type PurchaseOrderStatus = z.infer<typeof PurchaseOrderStatusEnum>;
+
+export const TransferStatusEnum = z.enum([
+  'DRAFT',
+  'PICKING',
+  'SHIPPED',
+  'RECEIVED',
+  'CLOSED',
+  'CANCELLED',
+]);
+export type TransferStatus = z.infer<typeof TransferStatusEnum>;
+
+export const OfflinePaymentMethodEnum = z.enum(['CASH', 'ALIPAY']);
+export type OfflinePaymentMethod = z.infer<typeof OfflinePaymentMethodEnum>;

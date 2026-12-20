@@ -1,11 +1,11 @@
 # 服装线实施计划
 
-> **状态**：🟡 M0 技术部分完成 / ✅ M1 已落地（代码 + 本地真库验证，2026-12-14）/ 🟡 M2 主干已落地（2026-12-19；S2 打印机、S5 真实单据、S1 小程序真机待外部条件）
+> **状态**：🟡 M0 技术部分完成 / ✅ M1 已落地（代码 + 本地真库验证，2026-12-14）/ 🟡 M2 主干已落地（2026-12-19；S2 打印机、S5 真实单据、S1 小程序真机待外部条件）/ 🟡 M3 主干已落地（2026-12-19；小程序 AppID、微信支付商户号、独立员工端 appId 待外部条件；退换货/盘点/改价列为 M3 后续）
 > **上游方案**：[assessment.md](assessment.md)（决策 D1–D13 以此为准）、[product-plan.md](product-plan.md)（产品逻辑）
 > **代码基线**：从如故 `weSale@2c5d7bf` 分叉（D12），本仓 HEAD 保留上游历史。
 > **进度台账**：[docs/ROADMAP.md](../ROADMAP.md)
 
-本文只写「怎么落地、按什么顺序、做完怎么验」。摸底 §13 Q1–Q9 已于 2026-12-19 答复（见 assessment.md §13），M2 按默认假设启动，M3–M5 仍待启动。
+本文只写「怎么落地、按什么顺序、做完怎么验」。摸底 §13 Q1–Q9 已于 2026-12-19 答复（见 assessment.md §13），M2 已按默认假设启动，M3 主干已落地，M4–M5 仍待启动。
 
 ## 1. 分期边界
 
@@ -14,7 +14,7 @@
 | M0 立线           | ✅ 做      | fork、换装、章程、仓库骨架、spike 清单与摸底问卷落档       | 基线 `pnpm type-check` 绿；方案/章程/台账可读 |
 | M1 商品与库存地基 | ✅ 做      | SKU、库存余额与流水、期初导入、商城选色码、线上单扣减/回补 | assessment.md §10 M1 三条验收                 |
 | M2 采购闭环       | 🟡 主干已落地 | 采购单/分批入库/建款、待定价与上架、价签预览与打印记录、识别管线 | assessment.md §10 M2；S2/S5/S1 真机与真实素材待补 |
-| M3 调拨与门店销售 | ⏳ 待启动  | 发货、收货、扫码开单、业绩                                 | —                                             |
+| M3 调拨与门店销售 | 🟡 主干已落地 | 调拨发货/收货（含差异）、门店扫码开单与线下收款、员工端 D2 绑定、业绩报表；退换货/盘点/改价列为 M3 后续 | assessment.md §10 M3；真实微信/支付与员工端独立 appId 待补 |
 | M4 连接           | ⏳ 等摸底  | 支付即连接、顾问指向卖方、回访任务                         | —                                             |
 | M5 复购经营       | ⏳ 等摸底  | 到货提醒、新品、换季、召回、看板                           | —                                             |
 
@@ -308,6 +308,35 @@ model StockMovement {
 - **S5 真实单据识别**：当前识别链路与规则已通，但真实准确率未验；需主人提供 ≥20 张真实采购单照片或纸质单，以及常用定价倍率。
 - **S1 小程序真机扫码 / S6 微信支付**：Q8 尚无小程序 appId 与微信支付商户号，扫码跳转与真实支付待申请后真机验证。
 - **员工端登录兜底**：Q7 未用企微，D2 走邀请码 + 员工微信绑定；M3 员工端按此实现，S3/S4 暂缓。
+
+### 4.4 M3 落地记录与验证（2026-12-19，主干）
+
+**范围（M3 主干）**：
+- **调拨发货/收货**：`StockTransfer` / `StockTransferItem`。总仓员工按吊牌码拣货（或管理端一键拣齐）→ 发货 CAS 状态并写 `TRANSFER_OUT` 扣总仓、门店不变（在途）→ 门店确认收货写 `TRANSFER_IN` 加门店；实收 ≤ 实发，差异 > 0 必填差异原因并挂总部；支持取消（仅未发货）与结案（已收货）。
+- **门店扫码开单与线下收款**：员工端按吊牌码解析 SKU 开单，`createStoreOrder` 同一事务扣本店库存（库存不足整单回滚），`salesEmployeeId` 由登录态注入（只认扫码开单人）；Q5 线下收款登记 `CASH`/`ALIPAY`（CAS PENDING→PAID，幂等重入），交付 PAID→COMPLETED，取消 PENDING→CANCELLED 并按原 SALE 流水回补本店库存（幂等）。
+- **员工端身份（D2 兜底）**：管理员在 `/staff-access` 维护员工所属门店并生成一次性邀请码（默认 24h）；员工在 `/staff/login` 用邀请码 + 本人微信绑定后登录；员工 JWT `{sub, type:'employee'}` 走独立 `StaffAuthGuard`（不复用 admin/user JWT）；数据范围按所属门店裁剪。
+- **业绩报表**：直接聚合 `orders`（`PAID`/`COMPLETED` 且 `salesEmployeeId` 非空），按 Asia/Shanghai 自然日 × 员工 × 门店分组；管理端 `/performance` 支持日期/门店/员工筛选，员工端「今日业绩」看本人。
+- **前端**：管理端新增 `/transfers`（新建/拣货/发货/收货含差异/取消/结案）、`/performance`、`/staff-access`；员工端移动 H5 路由 `/staff/login`、`/staff`（扫码开单、本店订单与线下收款/交付/取消/领取码、调拨拣货/收货、今日业绩），暂放 admin 应用独立路由，不另起 uni-app 工程。
+- **迁移与权限**：`202612190001000_add_m3_transfer_and_store_sales`（`prisma migrate diff` 生成 + 权限 INSERT：`transfer:read/create/update`、`performance:read`、`staff:read/manage`）；`admin-nav.ts`、`seed.ts`、迁移 SQL 三处同步。新增模型追加在 schema 末尾，`Order` 新增可空列 `sales_employee_id`、`offline_payment_method`、`offline_received_amount_fen`。
+
+**验证**：
+- 迁移在本地库 `migrate deploy` 通过，`prisma migrate diff --from-config-datasource --to-schema` 输出 `No difference detected`。
+- `pnpm type-check`、`pnpm lint`、`pnpm format:check` 通过；`pnpm test` 全量通过（shared 101 + api 1324，含新增 `transfer-store-sales.integration.spec.ts` 11 例真实 PostgreSQL 集成测试与 `staff.service.spec.ts` 5 例单测）。
+- 集成测试覆盖：未拣齐不能发货；发货扣总仓门店不变；并发重复收货只入账一次；差异必填原因且差异件不回补；库存不足整单回滚；取消不产生流水；门店开单扣本店库存并归属员工；库存不足不回滚订单；线下收款 CAS 与幂等；交付；取消回补且只回补一次；业绩只统计 PAID/COMPLETED 且有销售员工的订单。
+- 浏览器走查（2026-12-19，本地 API + 管理端 + 真实库）：
+  - 管理端 `/transfers` 新建调拨单（总仓→M3走查门店，2 个 SKU 共 3 件）→ 一键拣齐 → 发货 → 状态「已发货（在途）」→ 确认收货 → 状态「已收货」。
+  - 管理端 `/staff-access` 生成邀请码 → 员工端 `/staff/login` 用邀请码 + devOpenid 完成绑定并进入 `/staff`（devOpenid 仅非生产回退）。
+  - 员工端扫码 `WALKM3001` 加购开单 → 本店订单显示待支付且开单员工为当前员工 → 现金收款 → 已支付 → 确认交付 → 已交付；「今日业绩」显示 1 单 / 1 件 / ¥299.00；管理端 `/performance` 同日同员工同门店汇总一致。
+  - 员工端「门店收货」对管理端新发的调拨单确认收货，状态变为「已收货」。
+- 浏览器截图：`screenshots/m3-staff-transfers.png`（已 gitignore）。
+
+**M3 后续（未在本次主干内）**：退换货、盘点（`ADJUST` 流程与权限）、改价（需主人明确改价规则与权限）；真实小程序码领取/微信支付（依赖小程序 appId 与微信支付商户号）；独立员工端小程序工程与真机微信授权（D2 兜底已先满足身份与门店范围，真实微信绑定在配置 `WX_APP_ID`/`WX_APP_SECRET` 后由后端走 code2Session，前端需在小程序容器取 code）。
+
+**外部依赖 / 待主人提供**：
+- 小程序 AppID / Secret（平台参数 `WX_APP_ID` / `WX_APP_SECRET`）：配置后员工端真实微信绑定与 `claim-qr` 小程序码可用；未配置时生产环境拒绝 devOpenid 回退。
+- 微信支付商户号（`WX_MCH_ID` 等）：配置后门店单可走顾客扫码支付；当前线下收款登记为 Q5 兜底。
+- 员工端独立小程序 appId（如与顾客端分开）：当前员工端以 admin 的移动 H5 路由交付并已走通全链路，后续可独立成 uni-app 小程序包复用同一批 REST。
+- 退换货 / 盘点 / 改价规则：需主人拍板具体口径后再进入下一批。
 
 ## 5. 风险与未决
 

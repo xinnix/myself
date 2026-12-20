@@ -405,7 +405,8 @@ export class OrderService extends BaseService<'order'> {
   async createStoreOrder(data: {
     storeId: string;
     items: { productId: string; skuId?: string; quantity?: number }[];
-    createdById: string;
+    createdById?: string;
+    salesEmployeeId?: string;
     remark?: string;
   }) {
     const store = await this.prisma.store.findFirst({
@@ -415,6 +416,16 @@ export class OrderService extends BaseService<'order'> {
     if (!store) throw new Error('门店不存在');
     if (store.status !== 'ACTIVE') throw new Error('门店已停业，无法开单');
     if (store.type !== 'SHOP') throw new Error('总仓不能作为门店开单');
+
+    // 业绩只认扫码开单的人（铁律 4）：销售员工由服务端入口注入，并校验确实属于本店
+    if (data.salesEmployeeId) {
+      const employee = await this.prisma.employee.findUnique({
+        where: { id: data.salesEmployeeId },
+        select: { id: true, isActive: true, storeId: true },
+      });
+      if (!employee || !employee.isActive) throw new Error('销售员工不存在或已停用');
+      if (employee.storeId !== data.storeId) throw new Error('销售员工不属于该门店');
+    }
 
     const lines = await this.resolveOrderLines(data.items, { requireActive: true });
     const orderNo = await this.orderNoService.generate();
@@ -426,6 +437,7 @@ export class OrderService extends BaseService<'order'> {
           orderNo,
           source: 'STORE',
           storeId: data.storeId,
+          salesEmployeeId: data.salesEmployeeId ?? null,
           // 冗余字段写首商品（旧消费方兜底）；quantity=总件数；金额权威 = Σ items
           productId: lines[0].product.id,
           quantity: totalQuantity,
@@ -434,11 +446,26 @@ export class OrderService extends BaseService<'order'> {
           status: 'PENDING',
           expireAt: new Date(Date.now() + ORDER_EXPIRE_MS),
           metadata: data.remark ? { posRemark: data.remark } : undefined,
-          createdById: data.createdById,
+          createdById: data.createdById ?? null,
         },
       });
       await tx.orderItem.createMany({
         data: lines.map((l) => this.toOrderItemData(order.id, l)),
+      });
+
+      // M3（D9）：门店开单即扣本店库存（同一事务，扣减失败整单回滚）；
+      // 存量非服装商品无真实 SKU（sku=null），不跟踪库存，跳过扣减。
+      const stockLines = lines
+        .filter((l) => l.sku !== null)
+        .map((l) => ({ skuId: l.sku!.id, quantity: l.quantity }));
+      await this.stockService.reserveOrderStock(tx, {
+        orderId: order.id,
+        orderNo,
+        locationId: data.storeId,
+        lines: stockLines,
+        operatorType: data.salesEmployeeId ? 'EMPLOYEE' : 'ADMIN',
+        operatorId: data.salesEmployeeId ?? data.createdById,
+        remark: '门店开单占用',
       });
     });
 
@@ -447,6 +474,7 @@ export class OrderService extends BaseService<'order'> {
       include: {
         product: true,
         store: { select: { id: true, name: true } },
+        salesEmployee: { select: { id: true, name: true } },
         items: {
           include: {
             product: {
@@ -785,6 +813,118 @@ export class OrderService extends BaseService<'order'> {
     });
     await this.deriveCompletedReminders(updated, updated.confirmedAt ?? new Date());
     return updated;
+  }
+
+  /**
+   * 线下收款登记（D1，评估 §13 Q5）：店员收现金/支付宝，直接登记实收并把订单置 PAID。
+   * 登记单通常无顾客身份（userId 为空）；CAS PENDING→PAID 防与取消/超时关单竞争。
+   */
+  async markOfflinePaid(
+    orderId: string,
+    method: 'CASH' | 'ALIPAY',
+    receivedAmountFen?: number,
+    operator?: { type: string; id?: string },
+  ) {
+    let transitioned = false;
+    const updated = await this.prisma.$transaction(async (tx) => {
+      const order = await tx.order.findUnique({ where: { id: orderId } });
+      if (!order) throw new Error('订单不存在');
+      if (order.source !== 'STORE') throw new Error('仅门店订单支持线下收款登记');
+      if (order.status === 'PAID' || order.status === 'COMPLETED') return order;
+      if (order.status !== 'PENDING') {
+        throw new Error(`订单状态为 ${order.status}，无法登记收款`);
+      }
+      const received = receivedAmountFen === undefined ? order.totalAmountFen : receivedAmountFen;
+      if (!Number.isInteger(received) || received < 0) {
+        throw new Error('实收金额不能为负');
+      }
+
+      const meta = (order.metadata ?? {}) as Record<string, Prisma.InputJsonValue>;
+      const cas = await tx.order.updateMany({
+        where: { id: orderId, status: 'PENDING' },
+        data: {
+          status: 'PAID',
+          paidAt: new Date(),
+          paidTransactionId: `OFFLINE:${method}:${orderId}`,
+          offlinePaymentMethod: method,
+          offlineReceivedAmountFen: received,
+          metadata: {
+            ...meta,
+            ...(operator?.id
+              ? { offlineRecordedByType: operator.type, offlineRecordedById: operator.id }
+              : {}),
+          },
+        },
+      });
+      if (cas.count === 0) {
+        const current = await tx.order.findUnique({ where: { id: orderId } });
+        if (current?.status === 'PAID' || current?.status === 'COMPLETED') return current;
+        throw new Error(`订单状态为 ${current?.status ?? 'UNKNOWN'}，无法登记收款`);
+      }
+      const current = await tx.order.findUniqueOrThrow({ where: { id: orderId } });
+
+      if (order.userId) {
+        await tx.user.update({
+          where: { id: order.userId },
+          data: { totalPaidFen: { increment: order.totalAmountFen } },
+        });
+        await this.pointsService.earnForOrder(tx, current);
+      }
+      transitioned = true;
+      return current;
+    });
+
+    if (transitioned) {
+      this.emitTradeEvent('trade.order_paid', updated, {
+        dedupeKey: `order-paid:${updated.id}`,
+        occurredAt: updated.paidAt ?? undefined,
+      });
+    }
+    return updated;
+  }
+
+  /**
+   * 门店待支付单取消（店员主动取消，评估 §6.4 失败分支）：
+   * CAS PENDING→CANCELLED 成功后按原 SALE 流水库位回补库存（幂等）。
+   */
+  async cancelPendingStoreOrder(
+    orderId: string,
+    reason?: string,
+    operator?: { type: string; id?: string },
+  ) {
+    const result = await this.prisma.$transaction(async (tx) => {
+      const order = await tx.order.findUnique({ where: { id: orderId } });
+      if (!order) throw new Error('订单不存在');
+      if (order.source !== 'STORE') throw new Error('仅门店订单支持此操作');
+      if (order.status === 'CANCELLED') return null;
+      if (order.status !== 'PENDING') {
+        throw new Error(`订单状态为 ${order.status}，无法取消`);
+      }
+      const meta = (order.metadata ?? {}) as Record<string, Prisma.InputJsonValue>;
+      const closed = await tx.order.updateMany({
+        where: { id: orderId, status: 'PENDING' },
+        data: {
+          status: 'CANCELLED',
+          metadata: {
+            ...meta,
+            cancelReason: reason?.trim() || '店员取消订单',
+            ...(operator?.id ? { cancelledByType: operator.type, cancelledById: operator.id } : {}),
+          },
+        },
+      });
+      if (closed.count === 0) return null;
+
+      await this.stockService.releaseOrderStock(tx, orderId);
+      this.logger.log(`门店订单 ${order.orderNo} 已取消，库存已回补`);
+      return order;
+    });
+    if (result) {
+      this.emitTradeEvent('trade.order_cancelled', result, {
+        dedupeKey: `order-cancelled:${result.id}`,
+        reason: reason?.trim() || '店员取消订单',
+      });
+    }
+    return result;
   }
 
   /**

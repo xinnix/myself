@@ -21,6 +21,9 @@ import { inventoryRouter } from '../modules/retail/trpc/inventory.router';
 import { purchaseRouter } from '../modules/retail/trpc/purchase.router';
 import { pricingRouter } from '../modules/retail/trpc/pricing.router';
 import { labelRouter } from '../modules/retail/trpc/label.router';
+import { transferRouter } from '../modules/retail/trpc/transfer.router';
+import { performanceRouter } from '../modules/retail/trpc/performance.router';
+import { staffAdminRouter } from '../modules/retail/trpc/staff-admin.router';
 import { storeRouter } from '../modules/store/trpc/store.router';
 import { posRouter } from '../modules/pos/trpc/pos.router';
 import { articleRouter } from '../modules/article/trpc/article.router';
@@ -76,6 +79,9 @@ export const appRouter = router({
   purchase: purchaseRouter,
   pricing: pricingRouter,
   label: labelRouter,
+  transfer: transferRouter,
+  performance: performanceRouter,
+  staff: staffAdminRouter,
   store: storeRouter,
   pos: posRouter,
   article: articleRouter,

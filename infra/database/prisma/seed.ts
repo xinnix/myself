@@ -324,6 +324,50 @@ async function main() {
       }),
     ),
 
+    // Transfer 调拨发货单（M3：发货 / 收货 / 差异）
+    ...['read', 'create', 'update'].map((action) =>
+      prisma.permission.upsert({
+        where: { resource_action: { resource: 'transfer', action } },
+        update: {},
+        create: {
+          resource: 'transfer',
+          action,
+          description: {
+            read: '查看调拨发货单',
+            create: '新建调拨发货单',
+            update: '拣货 / 发货 / 收货确认 / 取消 / 结案',
+          }[action],
+        },
+      }),
+    ),
+
+    // Performance 业绩报表（M3：按门店 / 员工 / 天聚合）
+    prisma.permission.upsert({
+      where: { resource_action: { resource: 'performance', action: 'read' } },
+      update: {},
+      create: {
+        resource: 'performance',
+        action: 'read',
+        description: '查看门店与员工业绩',
+      },
+    }),
+
+    // Staff 员工端账号（M3 D2 兜底：所属门店 + 邀请码 + 微信绑定）
+    ...['read', 'manage'].map((action) =>
+      prisma.permission.upsert({
+        where: { resource_action: { resource: 'staff', action } },
+        update: {},
+        create: {
+          resource: 'staff',
+          action,
+          description: {
+            read: '查看员工端账号与绑定状态',
+            manage: '分配所属门店 / 生成员工端邀请码',
+          }[action],
+        },
+      }),
+    ),
+
     // 看板（经营看板 = 老板看结果；运营看板 = 运营看效率，含 LLM 成本）
     prisma.permission.upsert({
       where: { resource_action: { resource: 'insight', action: 'read' } },

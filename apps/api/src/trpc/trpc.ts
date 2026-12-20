@@ -8,6 +8,9 @@ import { PurchaseService } from '../modules/retail/services/purchase.service';
 import { PurchaseRecognitionService } from '../modules/retail/services/purchase-recognition.service';
 import { PricingService } from '../modules/retail/services/pricing.service';
 import { LabelService } from '../modules/retail/services/label.service';
+import { TransferService } from '../modules/retail/services/transfer.service';
+import { PerformanceService } from '../modules/retail/services/performance.service';
+import { StaffService } from '../modules/retail/services/staff.service';
 import { WechatPayService } from '../modules/payment/services/wechat-pay.service';
 import { WechatKfApiService } from '../modules/wechat-kf/services/kf-api.service';
 import { WechatService } from '../modules/wechat/wechat.service';
@@ -49,6 +52,9 @@ let purchaseServiceInstance: PurchaseService | null = null;
 let purchaseRecognitionServiceInstance: PurchaseRecognitionService | null = null;
 let pricingServiceInstance: PricingService | null = null;
 let labelServiceInstance: LabelService | null = null;
+let transferServiceInstance: TransferService | null = null;
+let performanceServiceInstance: PerformanceService | null = null;
+let staffServiceInstance: StaffService | null = null;
 let wechatPayServiceInstance: WechatPayService | null = null;
 let pointsServiceInstance: PointsService | null = null;
 let membershipServiceInstance: MembershipService | null = null;
@@ -141,6 +147,41 @@ export const getLabelService = (): LabelService => {
     throw new Error('LabelService 未注册（应在 main.ts 启动时通过 setLabelService 注入）');
   }
   return labelServiceInstance;
+};
+
+export const setTransferService = (service: TransferService) => {
+  transferServiceInstance = service;
+};
+
+export const getTransferService = (): TransferService => {
+  if (!transferServiceInstance) {
+    throw new Error('TransferService 未注册（应在 main.ts 启动时通过 setTransferService 注入）');
+  }
+  return transferServiceInstance;
+};
+
+export const setPerformanceService = (service: PerformanceService) => {
+  performanceServiceInstance = service;
+};
+
+export const getPerformanceService = (): PerformanceService => {
+  if (!performanceServiceInstance) {
+    throw new Error(
+      'PerformanceService 未注册（应在 main.ts 启动时通过 setPerformanceService 注入）',
+    );
+  }
+  return performanceServiceInstance;
+};
+
+export const setStaffService = (service: StaffService) => {
+  staffServiceInstance = service;
+};
+
+export const getStaffService = (): StaffService => {
+  if (!staffServiceInstance) {
+    throw new Error('StaffService 未注册（应在 main.ts 启动时通过 setStaffService 注入）');
+  }
+  return staffServiceInstance;
 };
 
 export const setCopilotTaskService = (service: CopilotTaskService) => {
