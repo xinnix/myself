@@ -2,6 +2,7 @@ import * as bcrypt from 'bcryptjs';
 import { PrismaClient, Prisma } from '@myself/database';
 import { PrismaPg } from '@prisma/adapter-pg';
 import { Pool } from 'pg';
+import { seedRetailDemo } from './seed-retail';
 
 const connectionString = process.env.DATABASE_URL;
 if (!connectionString) {
@@ -1303,6 +1304,11 @@ async function main() {
         },
       });
       console.log('✅ Seeded demo marketing strategy (新人注册送积分)');
+
+      // ============================================
+      // 7. Retail Demo Data（服装线 M1–M5 演示数据）
+      // ============================================
+      await seedRetailDemo(prisma);
 
       console.log('');
       console.log('管理端测试账号 (password: password123):');
