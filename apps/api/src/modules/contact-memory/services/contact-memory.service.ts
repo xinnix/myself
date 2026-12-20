@@ -52,8 +52,8 @@ export interface ManualMemoryInput {
 }
 
 export interface ManualMemorySource {
-  type: 'manual' | 'admin' | 'sidebar';
-  ref?: string; // adminId / member.userId
+  type: 'manual' | 'admin' | 'sidebar' | 'tryon';
+  ref?: string; // adminId / member.userId / employeeId（tryon）
 }
 
 /** 注入/展示用的行形状（Prisma ContactMemory 的子集，sidebar/admin/KF 共用） */

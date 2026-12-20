@@ -141,19 +141,34 @@ export class CopilotTaskRulesService {
   private async createTask(
     def: CopilotTaskRuleDef,
     row: RuleOverrideRow | null,
-    event: { type: string; id: string; contactId?: string | null; occurredAt?: Date | null },
+    event: {
+      type: string;
+      id: string;
+      contactId?: string | null;
+      userId?: string | null;
+      occurredAt?: Date | null;
+    },
     vars: RuleEventVars,
   ): Promise<RuleOutcome> {
     const sourceId = readRuleVar(vars, def.sourceKey);
     if (!sourceId) {
       return { matched: true, action: 'SKIPPED', reason: `缺幂等键 ${def.sourceKey ?? ''}` };
     }
+    // 无企微客户档案 → 尝试用 userId 在 OneID 维度找已关联 Contact（M4：加微后侧边栏也能看到订单回访）；
+    // 仍找不到则跳过（无企微档案的自有数据顾客由 retail_follow_up_tasks 承接员工端待办）。
+    let contactId = event.contactId ?? null;
+    if (!contactId && event.userId) {
+      const linked = await this.prisma.contact
+        .findFirst({ where: { userId: event.userId }, select: { id: true } })
+        .catch(() => null);
+      contactId = linked?.id ?? null;
+    }
     // 无企微客户档案 → 无跟进对象（存量行为：小程序自主单/未注册用户跳过）
-    if (!event.contactId) {
+    if (!contactId) {
       return { matched: true, action: 'SKIPPED', reason: '无客户档案（contactId），跳过' };
     }
     const contact = await this.prisma.contact
-      .findUnique({ where: { id: event.contactId }, select: { id: true } })
+      .findUnique({ where: { id: contactId }, select: { id: true } })
       .catch(() => null);
     if (!contact) {
       return { matched: true, action: 'SKIPPED', reason: '客户档案不存在，跳过' };
@@ -179,8 +194,14 @@ export class CopilotTaskRulesService {
     }
 
     const result = await this.taskService.createTask({
-      contactId: event.contactId,
-      taskType: def.taskType as 'REPURCHASE' | 'FOLLOW_UP' | 'ESCALATION',
+      contactId,
+      taskType: def.taskType as
+        | 'REPURCHASE'
+        | 'FOLLOW_UP'
+        | 'ESCALATION'
+        | 'AFTERSALE_FOLLOW_UP'
+        | 'WELCOME_FOLLOW_UP'
+        | 'WEAR_FOLLOW_UP',
       sourceType: (def.sourceType ?? 'EVENT') as 'ORDER' | 'EVENT',
       sourceId,
       title,

@@ -129,6 +129,7 @@ model User {
   serviceProfile         UserServiceProfile?
   serviceReminders       UserServiceReminder[]
   memories               ContactMemory[]       @relation("ContactMemoryUser")
+  tryOnFeedbacks         TryOnFeedback[]       @relation("TryOnFeedbackUser")
 
   @@index([openid])
   @@index([email])
@@ -395,6 +396,7 @@ enum AdvisorAssignSource {
   KF_UPGRADE
   USER_ROTATE
   ADMIN
+  STORE_SALE // M4 门店成交：支付后顾问指向卖方（仅无归属时生效，D13）
 }
 
 // 意图分类（与 IntentLevel 强度正交：一个表"问什么"，一个表"多强"）
@@ -549,6 +551,7 @@ enum CopilotTaskType {
   ESCALATION // AI 转人工交接（升级专员接力）
   AFTERSALE_FOLLOW_UP // 退款安抚回访（规则引擎：order_refunded）
   WELCOME_FOLLOW_UP // 新客首访激活（规则引擎：user_registered 1 天后）
+  WEAR_FOLLOW_UP // 穿着回访（规则引擎：order_delivered 交付 N 天后）
 }
 
 // 销售任务触发源（sourceId 存触发对象 id；与 taskType 联合唯一防重）
@@ -629,13 +632,14 @@ model Contact {
   createdAt        DateTime      @default(now()) @map("created_at")
   updatedAt        DateTime      @updatedAt @map("updated_at")
 
-  sessions     ConversationSession[]
-  orders       Order[]
-  coupons      Coupon[]
-  copilotTasks CopilotTask[]
-  memories     ContactMemory[]
-  user         User?                 @relation(fields: [userId], references: [id], onDelete: SetNull)
-  owner        Employee?             @relation(fields: [ownerEmployeeId], references: [id], onDelete: SetNull)
+  sessions       ConversationSession[]
+  orders         Order[]
+  coupons        Coupon[]
+  copilotTasks   CopilotTask[]
+  memories       ContactMemory[]
+  tryOnFeedbacks TryOnFeedback[]       @relation("TryOnFeedbackContact")
+  user           User?                 @relation(fields: [userId], references: [id], onDelete: SetNull)
+  owner          Employee?             @relation(fields: [ownerEmployeeId], references: [id], onDelete: SetNull)
 
   @@index([status])
   @@index([intentLevel])
@@ -1023,6 +1027,7 @@ model Product {
   orderItems      OrderItem[]      @relation("OrderItemProduct")
   cartItems       CartItem[]       @relation("CartItemProduct")
   couponTemplates CouponTemplate[]
+  tryOnFeedbacks  TryOnFeedback[]  @relation("TryOnFeedbackProduct")
 
   @@index([slug])
   @@index([status])
@@ -1130,6 +1135,7 @@ model Store {
   staffInvites   StaffInvite[]   @relation("StaffInviteStore")
   transfersFrom  StockTransfer[] @relation("StockTransferFrom")
   transfersTo    StockTransfer[] @relation("StockTransferTo")
+  tryOnFeedbacks TryOnFeedback[] @relation("TryOnFeedbackStore")
 
   @@index([status])
   @@index([deletedAt])
@@ -1177,15 +1183,17 @@ model Order {
   createdAt                DateTime              @default(now()) @map("created_at")
   updatedAt                DateTime              @updatedAt @map("updated_at")
 
-  contact       Contact?             @relation(fields: [contactId], references: [id])
-  user          User?                @relation(fields: [userId], references: [id])
-  product       Product?             @relation(fields: [productId], references: [id])
-  gift          Gift?                @relation(fields: [giftId], references: [id])
-  coupon        Coupon?              @relation(fields: [couponId], references: [id])
-  session       ConversationSession? @relation(fields: [sessionId], references: [id])
-  store         Store?               @relation(fields: [storeId], references: [id], onDelete: SetNull)
-  salesEmployee Employee?            @relation("OrderSalesEmployee", fields: [salesEmployeeId], references: [id], onDelete: SetNull)
-  items         OrderItem[]
+  contact        Contact?             @relation(fields: [contactId], references: [id])
+  user           User?                @relation(fields: [userId], references: [id])
+  product        Product?             @relation(fields: [productId], references: [id])
+  gift           Gift?                @relation(fields: [giftId], references: [id])
+  coupon         Coupon?              @relation(fields: [couponId], references: [id])
+  session        ConversationSession? @relation(fields: [sessionId], references: [id])
+  store          Store?               @relation(fields: [storeId], references: [id], onDelete: SetNull)
+  salesEmployee  Employee?            @relation("OrderSalesEmployee", fields: [salesEmployeeId], references: [id], onDelete: SetNull)
+  items          OrderItem[]
+  tryOnFeedbacks TryOnFeedback[]      @relation("TryOnFeedbackOrder")
+  followUpTasks  RetailFollowUpTask[] @relation("RetailFollowUpTaskOrder")
 
   @@index([contactId])
   @@index([userId])
@@ -1346,11 +1354,13 @@ model Employee {
   store     Store? @relation("StoreEmployees", fields: [storeId], references: [id], onDelete: SetNull)
 
   ownedContacts        Contact[] // 归属客户（加好友事件自动首属；admin 可改派）
-  salesOrders          Order[]             @relation("OrderSalesEmployee")
-  staffInvites         StaffInvite[]       @relation("StaffInviteEmployee")
-  assignedTasks        CopilotTask[]       @relation("CopilotTaskAssignee") // 派单的销售任务
-  assignedContentTasks ContentTask[]       @relation("ContentTaskAssignee") // 派单的内容任务（F10 P2）
+  salesOrders          Order[]              @relation("OrderSalesEmployee")
+  staffInvites         StaffInvite[]        @relation("StaffInviteEmployee")
+  assignedTasks        CopilotTask[]        @relation("CopilotTaskAssignee") // 派单的销售任务
+  assignedContentTasks ContentTask[]        @relation("ContentTaskAssignee") // 派单的内容任务（F10 P2）
   advisorAssignments   AdvisorAssignment[] // 专属顾问分配单（客户-顾问关系）
+  tryOnFeedbacks       TryOnFeedback[]      @relation("TryOnFeedbackEmployee")
+  retailFollowUpTasks  RetailFollowUpTask[] @relation("RetailFollowUpTaskAssignee")
 
   @@index([isActive, sort])
   @@map("employees")
@@ -2429,6 +2439,7 @@ model ProductSku {
   purchaseOrderItems PurchaseOrderItem[] @relation("PurchaseOrderItems")
   printJobs          PrintJob[]          @relation("PrintJobs")
   transferItems      StockTransferItem[] @relation("StockTransferItems")
+  tryOnFeedbacks     TryOnFeedback[]     @relation("TryOnFeedbackSku")
 
   @@unique([productId, color, size])
   @@index([productId])
@@ -2740,4 +2751,92 @@ model StaffInvite {
   @@index([employeeId])
   @@index([expiresAt])
   @@map("staff_invites")
+}
+
+// ============================================
+// 服装线零售 (Retail) —— M4 连接
+// 方案：docs/apparel/assessment.md §7、§8；实施计划 M4
+// ============================================
+
+enum TryOnFit {
+  TOO_LARGE // 偏大
+  EXACT // 合适
+  TOO_SMALL // 偏小
+}
+
+/// 试穿反馈：店员当场记录顾客试穿情况（§7.3 当场建档）。
+/// 有客户身份（userId/contactId）时同步写入 ContactMemory（带来源 tryon），无身份也可留档。
+model TryOnFeedback {
+  id           String   @id @default(cuid())
+  storeId      String?  @map("store_id")
+  employeeId   String?  @map("employee_id") // 记录店员
+  userId       String?  @map("user_id") // 客户身份（小程序 User）
+  contactId    String?  @map("contact_id") // 客户身份（企微 Contact）
+  customerName String?  @map("customer_name") // 无账号顾客的称呼/备注
+  orderId      String?  @map("order_id") // 关联门店订单（可选）
+  productId    String   @map("product_id")
+  skuId        String   @map("sku_id")
+  skuCode      String   @map("sku_code") // 吊牌码快照
+  productName  String   @map("product_name") // 品名快照
+  color        String
+  size         String
+  fit          TryOnFit
+  note         String?  @db.Text
+  createdAt    DateTime @default(now()) @map("created_at")
+
+  store    Store?     @relation("TryOnFeedbackStore", fields: [storeId], references: [id], onDelete: SetNull)
+  employee Employee?  @relation("TryOnFeedbackEmployee", fields: [employeeId], references: [id], onDelete: SetNull)
+  user     User?      @relation("TryOnFeedbackUser", fields: [userId], references: [id], onDelete: SetNull)
+  contact  Contact?   @relation("TryOnFeedbackContact", fields: [contactId], references: [id], onDelete: SetNull)
+  order    Order?     @relation("TryOnFeedbackOrder", fields: [orderId], references: [id], onDelete: SetNull)
+  product  Product    @relation("TryOnFeedbackProduct", fields: [productId], references: [id], onDelete: Cascade)
+  sku      ProductSku @relation("TryOnFeedbackSku", fields: [skuId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+  @@index([contactId, createdAt])
+  @@index([skuId, createdAt])
+  @@index([storeId, createdAt])
+  @@index([employeeId, createdAt])
+  @@map("try_on_feedbacks")
+}
+
+enum RetailFollowUpTaskType {
+  WEAR_FOLLOW_UP // 穿着回访（交付 N 天后）
+}
+
+enum RetailFollowUpTaskStatus {
+  PENDING
+  DONE
+  DISMISSED
+}
+
+/// 零售回访任务（M4 回访任务，员工端可见；面向无企微档案的自有数据顾客，
+/// 有企微 Contact 的顾客同时经统一事件流 trade.order_delivered 走 CopilotTask 侧边栏待办）。
+/// 幂等键 (orderId, taskType)；dueAt = 交付时间 + 规则登记延迟（默认 3 天）。
+model RetailFollowUpTask {
+  id         String                   @id @default(cuid())
+  orderId    String                   @map("order_id")
+  orderNo    String                   @map("order_no")
+  userId     String?                  @map("user_id")
+  contactId  String?                  @map("contact_id")
+  assigneeId String?                  @map("assignee_id") // 归属店员（开单销售员工）
+  storeId    String?                  @map("store_id")
+  taskType   RetailFollowUpTaskType   @default(WEAR_FOLLOW_UP) @map("task_type")
+  status     RetailFollowUpTaskStatus @default(PENDING)
+  title      String
+  payload    Json?
+  dueAt      DateTime                 @map("due_at")
+  doneAt     DateTime?                @map("done_at")
+  handledBy  String?                  @map("handled_by")
+  createdAt  DateTime                 @default(now()) @map("created_at")
+  updatedAt  DateTime                 @updatedAt @map("updated_at")
+
+  order    Order     @relation("RetailFollowUpTaskOrder", fields: [orderId], references: [id], onDelete: Cascade)
+  assignee Employee? @relation("RetailFollowUpTaskAssignee", fields: [assigneeId], references: [id], onDelete: SetNull)
+
+  @@unique([orderId, taskType])
+  @@index([assigneeId, status, dueAt])
+  @@index([status, dueAt])
+  @@index([storeId, status])
+  @@map("retail_follow_up_tasks")
 }

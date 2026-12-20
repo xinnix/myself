@@ -1,4 +1,4 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable, Logger, Optional } from '@nestjs/common';
 import { Cron, CronExpression } from '@nestjs/schedule';
 import { Prisma } from '@myself/database';
 import { BaseService } from '../../../common/base.service';
@@ -10,6 +10,8 @@ import { CustomerProfileService } from '../../customer-profile/services/customer
 import { EventService } from '../../event/services/event.service';
 import { UserReminderService } from '../../service-desk/services/user-reminder.service';
 import { StockService } from '../../retail/services/stock.service';
+import { AdvisorAssignService } from '../../employee/services/advisor-assign.service';
+import { RetailFollowUpService } from '../../retail/services/follow-up.service';
 
 /** 待支付订单有效期（毫秒）；积分换购单建单时固化到 expireAt（gift.service 引用） */
 export const ORDER_EXPIRE_MS = 2 * 60 * 60 * 1000;
@@ -41,8 +43,38 @@ export class OrderService extends BaseService<'order'> {
     private readonly eventService: EventService,
     private readonly userReminder: UserReminderService,
     private readonly stockService: StockService,
+    @Optional()
+    private readonly advisorAssignService?: AdvisorAssignService,
+    @Optional()
+    private readonly retailFollowUpService?: RetailFollowUpService,
   ) {
     super(prisma, 'order');
+  }
+
+  /**
+   * M4 支付即连接（自制数据部分）：订单已支付且扫码开单人有销售员工时，
+   * 把顾客专属顾问指向卖方（已有归属保持不变）。best-effort，失败不阻断支付。
+   */
+  private async linkAdvisorToSeller(order: {
+    id: string;
+    orderNo: string;
+    userId: string | null;
+    contactId: string | null;
+    salesEmployeeId: string | null;
+  }): Promise<void> {
+    if (!this.advisorAssignService || !order.salesEmployeeId) return;
+    if (!order.userId && !order.contactId) return;
+    try {
+      await this.advisorAssignService.assignBySeller({
+        employeeId: order.salesEmployeeId,
+        userId: order.userId,
+        contactId: order.contactId,
+        orderId: order.id,
+        orderNo: order.orderNo,
+      });
+    } catch (err: any) {
+      this.logger.warn(`顾问指向卖方失败（不影响支付）order=${order.orderNo}: ${err?.message}`);
+    }
   }
 
   /** 统一事件流打点（vision §4.3）：best-effort、EventService.emit 内部永不抛出，fire-and-forget */
@@ -580,6 +612,8 @@ export class OrderService extends BaseService<'order'> {
         dedupeKey: `order-paid:${updated.id}`,
         occurredAt: updated.paidAt ?? undefined,
       });
+      // M4：支付成功后把顾客专属顾问指向扫码开单的卖方（新客才生效，老客归属不变）
+      await this.linkAdvisorToSeller(updated);
     }
 
     // 客户画像异步更新（fire-and-forget）：换购/普通现金单经本方法入账；
@@ -879,6 +913,7 @@ export class OrderService extends BaseService<'order'> {
         dedupeKey: `order-paid:${updated.id}`,
         occurredAt: updated.paidAt ?? undefined,
       });
+      await this.linkAdvisorToSeller(updated);
     }
     return updated;
   }
@@ -959,6 +994,52 @@ export class OrderService extends BaseService<'order'> {
 
     // C 端服务动态「已完成」（STORE 单领取后必有 userId）
     await this.deriveCompletedReminders(updated, confirmedAt);
+
+    // M4 回访任务：交付完成事件（统一事件流 → 有企微档案的顾客走 CopilotTask 侧边栏待办）
+    const itemNames = updated.items.map((i) => i.product?.name).filter((n): n is string => !!n);
+    const productName =
+      itemNames.length > 1
+        ? `${itemNames[0]} 等${itemNames.length}件商品`
+        : (itemNames[0] ?? updated.product?.name ?? updated.gift?.name ?? null);
+
+    void this.eventService.emit({
+      type: 'trade.order_delivered',
+      source: 'retail',
+      contactId: updated.contactId ?? undefined,
+      userId: updated.userId ?? undefined,
+      dedupeKey: `order-delivered:${updated.id}`,
+      occurredAt: confirmedAt,
+      payload: {
+        orderId: updated.id,
+        orderNo: updated.orderNo,
+        source: updated.source,
+        totalAmountFen: updated.totalAmountFen,
+        productName,
+        ...(updated.storeId ? { storeId: updated.storeId } : {}),
+        ...(updated.salesEmployeeId ? { salesEmployeeId: updated.salesEmployeeId } : {}),
+      },
+    });
+
+    // M4：自有数据回访任务（员工端可见；无归属店员跳过；失败不阻断交付）
+    if (this.retailFollowUpService) {
+      try {
+        await this.retailFollowUpService.createForDeliveredOrder({
+          id: updated.id,
+          orderNo: updated.orderNo,
+          userId: updated.userId,
+          contactId: updated.contactId,
+          storeId: updated.storeId,
+          salesEmployeeId: updated.salesEmployeeId,
+          totalAmountFen: updated.totalAmountFen,
+          productName,
+          deliveredAt: confirmedAt,
+        });
+      } catch (err: any) {
+        this.logger.warn(
+          `交付回访任务生成失败（不影响交付）order=${updated.orderNo}: ${err?.message}`,
+        );
+      }
+    }
 
     // 微信发货信息（用户自提）：微信侧永久「待发货」会引发未发货投诉/退款，须补报
     await this.tryUploadWechatShipping(updated, { pickup: true });

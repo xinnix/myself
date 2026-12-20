@@ -296,6 +296,154 @@ export class AdvisorAssignService {
     return this.buildView(created, { type: params.subjectType, id: params.subjectId }, 'ADMIN');
   }
 
+  /**
+   * M4 门店成交：支付后「顾问指向卖方」（D13：有归属保持不变，无归属才指向卖方）。
+   * - 已有 ACTIVE 分配 → 不动（STICKY）；
+   * - 客户已有企微归属顾问（Contact.ownerEmployeeId）→ 视为已有归属，不动；
+   * - 均无 → 建 USER 分配（source=STORE_SALE, reason=SELLER）并空写 Contact.ownerEmployeeId。
+   * 仅当有 userId 才建分配；只有 contactId 时只做归属空写。
+   * 调用方（OrderService）包 try/catch，失败不得影响支付主流程。
+   */
+  async assignBySeller(params: {
+    employeeId: string;
+    userId?: string | null;
+    contactId?: string | null;
+    orderId?: string | null;
+    orderNo?: string | null;
+  }): Promise<{
+    assigned: boolean;
+    assignmentId: string | null;
+    reason:
+      | 'ASSIGNED'
+      | 'STICKY'
+      | 'CONTACT_OWNER'
+      | 'CONTACT_ONLY'
+      | 'EMPLOYEE_UNAVAILABLE'
+      | 'NO_SUBJECT';
+  }> {
+    const employee = await this.prisma.employee.findUnique({
+      where: { id: params.employeeId },
+      select: { id: true, isActive: true },
+    });
+    if (!employee?.isActive) {
+      return { assigned: false, assignmentId: null, reason: 'EMPLOYEE_UNAVAILABLE' };
+    }
+
+    // 客户已有企微归属顾问 → 老顾客归属不变；只在该归属已停用时允许按卖方补分配
+    const existingOwnerId = await this.findContactOwnerId(params.contactId, params.userId);
+    if (existingOwnerId && existingOwnerId !== params.employeeId) {
+      const owner = await this.prisma.employee
+        .findUnique({ where: { id: existingOwnerId }, select: { isActive: true } })
+        .catch(() => null);
+      if (owner?.isActive) {
+        if (!params.userId) return { assigned: false, assignmentId: null, reason: 'CONTACT_OWNER' };
+        const ownerAssignment = await this.findActiveAssignment({
+          type: 'USER',
+          id: params.userId,
+        });
+        if (ownerAssignment) {
+          return { assigned: false, assignmentId: ownerAssignment.id, reason: 'STICKY' };
+        }
+        // 无分配单但有有效企微归属：保留既有归属事实（resolve 会按 OWNER 对齐），不抢占
+        return { assigned: false, assignmentId: null, reason: 'CONTACT_OWNER' };
+      }
+    }
+
+    if (!params.userId) {
+      if (params.contactId) {
+        await this.emptyWriteContactOwner({ contactId: params.contactId }, params.employeeId);
+        return { assigned: false, assignmentId: null, reason: 'CONTACT_ONLY' };
+      }
+      return { assigned: false, assignmentId: null, reason: 'NO_SUBJECT' };
+    }
+
+    const subject: AdvisorSubject = { type: 'USER', id: params.userId };
+    const existing = await this.findActiveAssignment(subject);
+    if (existing) {
+      return { assigned: false, assignmentId: existing.id, reason: 'STICKY' };
+    }
+
+    try {
+      const created = await this.prisma.advisorAssignment.create({
+        data: {
+          subjectType: 'USER',
+          subjectId: params.userId,
+          employeeId: params.employeeId,
+          status: 'ACTIVE',
+          source: 'STORE_SALE',
+          reason: 'SELLER',
+          scoreSnapshot: {
+            seller: true,
+            orderId: params.orderId ?? null,
+            orderNo: params.orderNo ?? null,
+          },
+        },
+      });
+
+      await this.emptyWriteContactOwner(
+        params.contactId ? { contactId: params.contactId } : { userId: params.userId },
+        params.employeeId,
+      );
+
+      void this.eventService.emit({
+        type: 'lifecycle.advisor_assigned',
+        userId: params.userId,
+        payload: {
+          employeeId: params.employeeId,
+          source: 'STORE_SALE',
+          subjectType: 'USER',
+          reason: 'SELLER',
+        },
+      });
+      this.logger.log(
+        `门店成交顾问指向卖方: user=${params.userId} → employee=${params.employeeId}${
+          params.orderNo ? `（订单 ${params.orderNo}）` : ''
+        }`,
+      );
+      return { assigned: true, assignmentId: created.id, reason: 'ASSIGNED' };
+    } catch (err: any) {
+      if (err?.code === 'P2002') {
+        const raced = await this.findActiveAssignment(subject);
+        if (raced) return { assigned: false, assignmentId: raced.id, reason: 'STICKY' };
+      }
+      throw err;
+    }
+  }
+
+  private async findContactOwnerId(
+    contactId?: string | null,
+    userId?: string | null,
+  ): Promise<string | null> {
+    const where = contactId
+      ? { id: contactId, ownerEmployeeId: { not: null } }
+      : userId
+        ? { userId, ownerEmployeeId: { not: null } }
+        : null;
+    if (!where) return null;
+    const contact = await this.prisma.contact
+      .findFirst({
+        where,
+        orderBy: { updatedAt: 'desc' },
+        select: { ownerEmployeeId: true },
+      })
+      .catch(() => null);
+    return contact?.ownerEmployeeId ?? null;
+  }
+
+  private async emptyWriteContactOwner(
+    key: { contactId: string } | { userId: string },
+    employeeId: string,
+  ): Promise<void> {
+    try {
+      await this.prisma.contact.updateMany({
+        where: { ...key, ownerEmployeeId: null },
+        data: { ownerEmployeeId: employeeId },
+      });
+    } catch (err: any) {
+      this.logger.warn(`Contact 归属空写失败（不影响主流程）: ${err.message}`);
+    }
+  }
+
   /** 管理端收回分配（客户回到无主状态，下次访问重新分配） */
   async revokeAssignment(assignmentId: string): Promise<{ ok: true }> {
     await this.prisma.advisorAssignment.update({
@@ -723,10 +871,12 @@ export class AdvisorAssignService {
   private async isEmployeeAvailable(employeeId: string): Promise<boolean> {
     const emp = await this.prisma.employee.findUnique({
       where: { id: employeeId },
-      select: { isActive: true, wecomUserid: true },
+      select: { isActive: true },
     });
+    // M4：D2 兜底员工可能没有 wecomUserid（邀请码 + 微信绑定），不再因缺企微 ID 判定不可用；
+    // 投递能力由 ensureDelivery 优雅降级（无码/无插件 → delivery=null）。
     // acceptingNew=false 只拦新分配，不影响已分配客户（§2.3）
-    return Boolean(emp?.isActive && emp.wecomUserid);
+    return Boolean(emp?.isActive);
   }
 
   private async revoke(assignmentId: string, reason: string): Promise<void> {

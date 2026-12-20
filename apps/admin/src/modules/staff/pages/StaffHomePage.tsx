@@ -9,6 +9,7 @@ import {
   InputNumber,
   Modal,
   Popconfirm,
+  Select,
   Space,
   Table,
   Tabs,
@@ -85,6 +86,71 @@ type TransferRow = {
   createdAt: string;
 };
 
+const TRY_ON_FIT_OPTIONS = [
+  { value: 'TOO_LARGE', label: '偏大' },
+  { value: 'EXACT', label: '合适' },
+  { value: 'TOO_SMALL', label: '偏小' },
+];
+
+const TRY_ON_FIT_LABEL: Record<string, string> = {
+  TOO_LARGE: '偏大',
+  EXACT: '合适',
+  TOO_SMALL: '偏小',
+};
+
+const FOLLOW_UP_STATUS: Record<string, { label: string; color: string }> = {
+  PENDING: { label: '待回访', color: 'orange' },
+  DONE: { label: '已回访', color: 'green' },
+  DISMISSED: { label: '已忽略', color: 'default' },
+};
+
+type TryOnRow = {
+  id: string;
+  skuCode: string;
+  productName: string;
+  color: string;
+  size: string;
+  fit: string;
+  note: string | null;
+  customerName: string | null;
+  createdAt: string;
+  employee: { id: string; name: string } | null;
+  user: {
+    id: string;
+    nickname: string | null;
+    username: string | null;
+    phone: string | null;
+  } | null;
+  contact: { id: string; nickname: string | null; phone: string | null } | null;
+};
+
+type FollowUpRow = {
+  id: string;
+  orderNo: string;
+  title: string;
+  status: string;
+  dueAt: string;
+  doneAt: string | null;
+  payload: { productName?: string | null } | null;
+  order: {
+    id: string;
+    orderNo: string;
+    totalAmountFen: number;
+    status: string;
+    user: {
+      id: string;
+      nickname: string | null;
+      username: string | null;
+      phone: string | null;
+    } | null;
+    items: Array<{
+      quantity: number;
+      product: { name: string; styleNo: string | null };
+      sku: { skuCode: string; color: string; size: string } | null;
+    }>;
+  } | null;
+};
+
 const ORDER_STATUS: Record<string, { label: string; color: string }> = {
   PENDING: { label: '待支付', color: 'orange' },
   PAID: { label: '已支付', color: 'green' },
@@ -124,6 +190,16 @@ export function StaffHomePage() {
   const [receiveInput, setReceiveInput] = useState<
     Record<string, { receivedQty: number; differenceReason: string }>
   >({});
+
+  const [tryOns, setTryOns] = useState<TryOnRow[]>([]);
+  const [tryOnSkuCode, setTryOnSkuCode] = useState('');
+  const [tryOnFit, setTryOnFit] = useState('EXACT');
+  const [tryOnNote, setTryOnNote] = useState('');
+  const [tryOnOrderId, setTryOnOrderId] = useState<string | undefined>(undefined);
+  const [tryOnCustomerName, setTryOnCustomerName] = useState('');
+  const [submittingTryOn, setSubmittingTryOn] = useState(false);
+
+  const [followUps, setFollowUps] = useState<FollowUpRow[]>([]);
 
   const [perf, setPerf] = useState<{
     totals: { orderCount: number; quantity: number; amountFen: number };
@@ -175,6 +251,22 @@ export function StaffHomePage() {
     }
   }, [handleError]);
 
+  const loadTryOns = useCallback(async () => {
+    try {
+      setTryOns(await staffRequest<TryOnRow[]>('/try-ons'));
+    } catch (err) {
+      handleError(err);
+    }
+  }, [handleError]);
+
+  const loadFollowUps = useCallback(async () => {
+    try {
+      setFollowUps(await staffRequest<FollowUpRow[]>('/followups'));
+    } catch (err) {
+      handleError(err);
+    }
+  }, [handleError]);
+
   const loadPerf = useCallback(async () => {
     try {
       setPerf(await staffRequest('/performance/today'));
@@ -192,7 +284,12 @@ export function StaffHomePage() {
     if (tab === 'orders') void loadOrders();
     if (tab === 'transfers') void loadTransfers();
     if (tab === 'performance') void loadPerf();
-  }, [tab, me, loadOrders, loadTransfers, loadPerf]);
+    if (tab === 'tryons') {
+      void loadTryOns();
+      void loadOrders();
+    }
+    if (tab === 'followups') void loadFollowUps();
+  }, [tab, me, loadOrders, loadTransfers, loadPerf, loadTryOns, loadFollowUps]);
 
   const isWarehouse = me?.store?.type === 'WAREHOUSE';
   const isShop = me?.store?.type === 'SHOP';
@@ -281,6 +378,44 @@ export function StaffHomePage() {
       };
     });
     await transferAction(t.id, 'receive', { items });
+  }
+
+  async function submitTryOn() {
+    const skuCode = tryOnSkuCode.trim();
+    if (!skuCode) return message.warning('请输入或扫描吊牌码');
+    setSubmittingTryOn(true);
+    try {
+      const res = await staffRequest<{ memoryWritten: boolean }>('/try-ons', {
+        method: 'POST',
+        body: {
+          skuCode,
+          fit: tryOnFit,
+          note: tryOnNote.trim() || undefined,
+          orderId: tryOnOrderId || undefined,
+          customerName: tryOnCustomerName.trim() || undefined,
+        },
+      });
+      message.success(res.memoryWritten ? '已记录，并写入顾客档案' : '已记录试穿反馈');
+      setTryOnSkuCode('');
+      setTryOnNote('');
+      setTryOnCustomerName('');
+      setTryOnOrderId(undefined);
+      await loadTryOns();
+    } catch (err) {
+      handleError(err);
+    } finally {
+      setSubmittingTryOn(false);
+    }
+  }
+
+  async function handleFollowUp(id: string, action: 'sent' | 'dismissed') {
+    try {
+      await staffRequest(`/followups/${id}/complete`, { method: 'POST', body: { action } });
+      message.success(action === 'sent' ? '已标记为已回访' : '已忽略');
+      await loadFollowUps();
+    } catch (err) {
+      handleError(err);
+    }
   }
 
   if (!me) {
@@ -655,6 +790,173 @@ export function StaffHomePage() {
                       </Card>
                     );
                   })}
+                </Space>
+              ),
+            },
+            {
+              key: 'tryons',
+              label: '试穿反馈',
+              children: (
+                <Space direction="vertical" size="middle" style={{ width: '100%' }}>
+                  <Card size="small" title="记录试穿">
+                    <Space direction="vertical" size="small" style={{ width: '100%' }}>
+                      <Input
+                        placeholder="扫吊牌码 / 输入 SKU 码"
+                        value={tryOnSkuCode}
+                        onChange={(e) => setTryOnSkuCode(e.target.value)}
+                      />
+                      <Space wrap style={{ width: '100%' }}>
+                        <Select
+                          style={{ width: 110 }}
+                          value={tryOnFit}
+                          options={TRY_ON_FIT_OPTIONS}
+                          onChange={setTryOnFit}
+                        />
+                        <Input
+                          style={{ width: 140 }}
+                          placeholder="顾客称呼（选填）"
+                          value={tryOnCustomerName}
+                          onChange={(e) => setTryOnCustomerName(e.target.value)}
+                        />
+                      </Space>
+                      <Select
+                        style={{ width: '100%' }}
+                        allowClear
+                        placeholder="关联本店订单（选填，带出顾客身份）"
+                        value={tryOnOrderId}
+                        onChange={setTryOnOrderId}
+                        options={orders.map((o) => ({
+                          value: o.id,
+                          label: `${o.orderNo} · ${fmtMoney(o.totalAmountFen)}`,
+                        }))}
+                      />
+                      <Input.TextArea
+                        rows={2}
+                        placeholder="备注（如：平时穿 M，这件肩宽略大）"
+                        value={tryOnNote}
+                        onChange={(e) => setTryOnNote(e.target.value)}
+                      />
+                      <Button
+                        type="primary"
+                        block
+                        loading={submittingTryOn}
+                        onClick={() => void submitTryOn()}
+                      >
+                        保存试穿反馈
+                      </Button>
+                    </Space>
+                  </Card>
+                  {tryOns.length === 0 && (
+                    <Typography.Text type="secondary">本店暂无试穿记录</Typography.Text>
+                  )}
+                  {tryOns.map((t) => {
+                    const name =
+                      t.user?.nickname ||
+                      t.user?.username ||
+                      t.contact?.nickname ||
+                      t.customerName ||
+                      '散客';
+                    return (
+                      <Card key={t.id} size="small">
+                        <Space direction="vertical" size={2} style={{ width: '100%' }}>
+                          <Space wrap>
+                            <Typography.Text strong>{t.productName}</Typography.Text>
+                            <Tag>{TRY_ON_FIT_LABEL[t.fit] ?? t.fit}</Tag>
+                            <Tag color="blue">
+                              {t.color}/{t.size}
+                            </Tag>
+                          </Space>
+                          <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+                            {t.skuCode} · {name} · {t.employee?.name ?? '-'} ·{' '}
+                            {new Date(t.createdAt).toLocaleString()}
+                          </Typography.Text>
+                          {t.note && <Typography.Text>{t.note}</Typography.Text>}
+                        </Space>
+                      </Card>
+                    );
+                  })}
+                </Space>
+              ),
+            },
+            {
+              key: 'followups',
+              label: '回访任务',
+              children: (
+                <Space direction="vertical" size="middle" style={{ width: '100%' }}>
+                  {followUps.length === 0 && (
+                    <Typography.Text type="secondary">暂无回访任务</Typography.Text>
+                  )}
+                  {followUps.map((f) => {
+                    const st = FOLLOW_UP_STATUS[f.status] ?? { label: f.status, color: 'default' };
+                    const customer =
+                      f.order?.user?.nickname ||
+                      f.order?.user?.username ||
+                      f.order?.user?.phone ||
+                      '未绑定账号顾客';
+                    const overdue =
+                      f.status === 'PENDING' && new Date(f.dueAt).getTime() <= Date.now();
+                    return (
+                      <Card
+                        key={f.id}
+                        size="small"
+                        title={
+                          <Space wrap>
+                            <Tag color={st.color}>{st.label}</Tag>
+                            {overdue && <Tag color="red">已到期</Tag>}
+                          </Space>
+                        }
+                        extra={
+                          <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+                            到期 {new Date(f.dueAt).toLocaleString()}
+                          </Typography.Text>
+                        }
+                      >
+                        <Space direction="vertical" size="small" style={{ width: '100%' }}>
+                          <Typography.Text strong>{f.title}</Typography.Text>
+                          <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+                            订单 {f.orderNo} · {customer}
+                            {f.order ? ` · ${fmtMoney(f.order.totalAmountFen)}` : ''}
+                          </Typography.Text>
+                          {f.order?.items?.length ? (
+                            <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+                              {f.order.items
+                                .map(
+                                  (i) =>
+                                    `${i.product.name}${i.sku ? ` ${i.sku.color}/${i.sku.size}` : ''} ×${i.quantity}`,
+                                )
+                                .join('、')}
+                            </Typography.Text>
+                          ) : null}
+                          {f.status === 'PENDING' && (
+                            <Space wrap>
+                              <Popconfirm
+                                title="确认已亲自联系顾客完成回访？（系统不自动发送消息）"
+                                onConfirm={() => void handleFollowUp(f.id, 'sent')}
+                              >
+                                <Button type="primary" size="small">
+                                  已完成回访
+                                </Button>
+                              </Popconfirm>
+                              <Popconfirm
+                                title="忽略这条回访任务？"
+                                onConfirm={() => void handleFollowUp(f.id, 'dismissed')}
+                              >
+                                <Button size="small">忽略</Button>
+                              </Popconfirm>
+                            </Space>
+                          )}
+                          {f.doneAt && (
+                            <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+                              处理时间：{new Date(f.doneAt).toLocaleString()}
+                            </Typography.Text>
+                          )}
+                        </Space>
+                      </Card>
+                    );
+                  })}
+                  <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+                    发给顾客的消息由你本人确认后发送，系统只生成待办与话术草稿。
+                  </Typography.Text>
                 </Space>
               ),
             },

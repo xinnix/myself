@@ -13,7 +13,9 @@ import {
 } from '@nestjs/common';
 import { z } from 'zod';
 import {
+  CompleteRetailFollowUpSchema,
   CreateStaffOrderSchema,
+  CreateTryOnFeedbackSchema,
   ReceiveTransferSchema,
   StaffLoginSchema,
   StaffOfflinePaySchema,
@@ -22,6 +24,8 @@ import {
 import { PrismaService } from '../../../prisma/prisma.service';
 import { getOrderService, getWechatService } from '../../../trpc/trpc';
 import { PerformanceService } from '../services/performance.service';
+import { RetailFollowUpService } from '../services/follow-up.service';
+import { TryOnService } from '../services/try-on.service';
 import { StaffAuthGuard } from './staff-auth.guard';
 import { StaffService, type StaffPrincipal } from '../services/staff.service';
 import { TransferService } from '../services/transfer.service';
@@ -63,6 +67,8 @@ export class StaffController {
     private readonly staffService: StaffService,
     private readonly transferService: TransferService,
     private readonly performanceService: PerformanceService,
+    private readonly followUpService: RetailFollowUpService,
+    private readonly tryOnService: TryOnService,
   ) {}
 
   // ─── 登录 / 绑定（无需登录）─────────────────────────────────
@@ -399,6 +405,42 @@ export class StaffController {
         },
       },
     });
+  }
+
+  // ─── M4 连接：试穿反馈 / 回访任务 ─────────────────────────────
+
+  @Get('try-ons')
+  @UseGuards(StaffAuthGuard)
+  async listTryOns(@Req() req: any) {
+    const staff = req.staff as StaffPrincipal;
+    return this.tryOnService.listForStaff({ storeId: staff.storeId });
+  }
+
+  @Post('try-ons')
+  @UseGuards(StaffAuthGuard)
+  async createTryOn(@Req() req: any, @Body() body: unknown) {
+    const staff = req.staff as StaffPrincipal;
+    if (!staff.storeId) throw new BadRequestException('您尚未分配所属门店，请联系管理员');
+    const input = parse(CreateTryOnFeedbackSchema, body);
+    return this.tryOnService.createForStaff(
+      { employeeId: staff.employeeId, storeId: staff.storeId },
+      input,
+    );
+  }
+
+  @Get('followups')
+  @UseGuards(StaffAuthGuard)
+  async listFollowUps(@Req() req: any, @Query('status') status?: string) {
+    const staff = req.staff as StaffPrincipal;
+    return this.followUpService.listForStaff(staff.employeeId, { status });
+  }
+
+  @Post('followups/:id/complete')
+  @UseGuards(StaffAuthGuard)
+  async completeFollowUp(@Req() req: any, @Param('id') id: string, @Body() body: unknown) {
+    const staff = req.staff as StaffPrincipal;
+    const input = parse(CompleteRetailFollowUpSchema, body);
+    return this.followUpService.completeForStaff(id, staff.employeeId, input.action);
   }
 
   // ─── 我的业绩（今日）────────────────────────────────────────

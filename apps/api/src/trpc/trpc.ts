@@ -11,6 +11,8 @@ import { LabelService } from '../modules/retail/services/label.service';
 import { TransferService } from '../modules/retail/services/transfer.service';
 import { PerformanceService } from '../modules/retail/services/performance.service';
 import { StaffService } from '../modules/retail/services/staff.service';
+import { RetailFollowUpService } from '../modules/retail/services/follow-up.service';
+import { TryOnService } from '../modules/retail/services/try-on.service';
 import { WechatPayService } from '../modules/payment/services/wechat-pay.service';
 import { WechatKfApiService } from '../modules/wechat-kf/services/kf-api.service';
 import { WechatService } from '../modules/wechat/wechat.service';
@@ -55,6 +57,8 @@ let labelServiceInstance: LabelService | null = null;
 let transferServiceInstance: TransferService | null = null;
 let performanceServiceInstance: PerformanceService | null = null;
 let staffServiceInstance: StaffService | null = null;
+let retailFollowUpServiceInstance: RetailFollowUpService | null = null;
+let tryOnServiceInstance: TryOnService | null = null;
 let wechatPayServiceInstance: WechatPayService | null = null;
 let pointsServiceInstance: PointsService | null = null;
 let membershipServiceInstance: MembershipService | null = null;
@@ -182,6 +186,30 @@ export const getStaffService = (): StaffService => {
     throw new Error('StaffService 未注册（应在 main.ts 启动时通过 setStaffService 注入）');
   }
   return staffServiceInstance;
+};
+
+export const setRetailFollowUpService = (service: RetailFollowUpService) => {
+  retailFollowUpServiceInstance = service;
+};
+
+export const getRetailFollowUpService = (): RetailFollowUpService => {
+  if (!retailFollowUpServiceInstance) {
+    throw new Error(
+      'RetailFollowUpService 未注册（应在 main.ts 启动时通过 setRetailFollowUpService 注入）',
+    );
+  }
+  return retailFollowUpServiceInstance;
+};
+
+export const setTryOnService = (service: TryOnService) => {
+  tryOnServiceInstance = service;
+};
+
+export const getTryOnService = (): TryOnService => {
+  if (!tryOnServiceInstance) {
+    throw new Error('TryOnService 未注册（应在 main.ts 启动时通过 setTryOnService 注入）');
+  }
+  return tryOnServiceInstance;
 };
 
 export const setCopilotTaskService = (service: CopilotTaskService) => {

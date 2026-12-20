@@ -32,6 +32,7 @@ export const COPILOT_TASK_RULE_ASSIGN_TO_META: Record<CopilotTaskRuleAssignTo, s
 
 export const COPILOT_TASK_RULE_EVENT_TYPES = [
   'trade.order_shipped',
+  'trade.order_delivered',
   'trade.order_cancelled',
   'trade.order_refunded',
   'identity.user_registered',
@@ -92,6 +93,21 @@ export const COPILOT_TASK_RULE_DEFS: readonly CopilotTaskRuleDef[] = [
     titleTemplate: '{{#productName}}{{productName}} {{/productName}}已发货 35 天，请做复购跟进',
     description:
       '存量规则迁移：原 createRepurchaseForOrder 硬编码（默认 35 天，平台参数/服务场景可配）。',
+  },
+  {
+    eventType: 'trade.order_delivered',
+    name: '穿着回访 → 交付 3 天后',
+    action: 'CREATE',
+    taskType: 'WEAR_FOLLOW_UP',
+    sourceType: 'ORDER',
+    sourceKey: 'orderId',
+    subjectKey: 'orderId',
+    assignTo: 'CONTACT_OWNER',
+    delayMinutes: 3 * DAY_MINUTES,
+    titleTemplate:
+      '{{#productName}}「{{productName}}」{{/productName}}已交付 3 天，请回访穿着是否合适',
+    description:
+      '门店单交付完成后建穿着回访任务（默认 3 天，可配）；无企微档案的顾客由 retail_follow_up_tasks 承接员工端待办。',
   },
   {
     eventType: 'trade.order_cancelled',
