@@ -14,7 +14,9 @@ import {
 import { z } from 'zod';
 import {
   CompleteRetailFollowUpSchema,
+  CompleteRetailOutreachTaskSchema,
   CreateStaffOrderSchema,
+  CreateStockInterestSchema,
   CreateTryOnFeedbackSchema,
   ReceiveTransferSchema,
   StaffLoginSchema,
@@ -26,6 +28,8 @@ import { getOrderService, getWechatService } from '../../../trpc/trpc';
 import { PerformanceService } from '../services/performance.service';
 import { RetailFollowUpService } from '../services/follow-up.service';
 import { TryOnService } from '../services/try-on.service';
+import { StockInterestService } from '../services/stock-interest.service';
+import { OutreachTaskService } from '../services/outreach-task.service';
 import { StaffAuthGuard } from './staff-auth.guard';
 import { StaffService, type StaffPrincipal } from '../services/staff.service';
 import { TransferService } from '../services/transfer.service';
@@ -69,6 +73,8 @@ export class StaffController {
     private readonly performanceService: PerformanceService,
     private readonly followUpService: RetailFollowUpService,
     private readonly tryOnService: TryOnService,
+    private readonly stockInterestService: StockInterestService,
+    private readonly outreachTaskService: OutreachTaskService,
   ) {}
 
   // ─── 登录 / 绑定（无需登录）─────────────────────────────────
@@ -441,6 +447,46 @@ export class StaffController {
     const staff = req.staff as StaffPrincipal;
     const input = parse(CompleteRetailFollowUpSchema, body);
     return this.followUpService.completeForStaff(id, staff.employeeId, input.action);
+  }
+
+  // ─── M5 复购经营：缺货登记 / 复购任务（只记录本人确认，不自动发送）──────
+
+  @Get('stock-interests')
+  @UseGuards(StaffAuthGuard)
+  async listStockInterests(@Req() req: any) {
+    const staff = req.staff as StaffPrincipal;
+    return this.stockInterestService.listForStaff({ storeId: staff.storeId });
+  }
+
+  @Post('stock-interests')
+  @UseGuards(StaffAuthGuard)
+  async createStockInterest(@Req() req: any, @Body() body: unknown) {
+    const staff = req.staff as StaffPrincipal;
+    const input = parse(CreateStockInterestSchema, body);
+    return this.stockInterestService.createForStaff(
+      { employeeId: staff.employeeId, storeId: staff.storeId },
+      input,
+    );
+  }
+
+  @Get('outreach-tasks')
+  @UseGuards(StaffAuthGuard)
+  async listOutreachTasks(@Req() req: any, @Query('status') status?: string) {
+    const staff = req.staff as StaffPrincipal;
+    return this.outreachTaskService.listForStaff(staff.employeeId, { status });
+  }
+
+  @Post('outreach-tasks/:id/complete')
+  @UseGuards(StaffAuthGuard)
+  async completeOutreachTask(@Req() req: any, @Param('id') id: string, @Body() body: unknown) {
+    const staff = req.staff as StaffPrincipal;
+    const input = parse(CompleteRetailOutreachTaskSchema, body);
+    return this.outreachTaskService.completeForStaff(
+      id,
+      staff.employeeId,
+      input.action,
+      input.sentMessage,
+    );
   }
 
   // ─── 我的业绩（今日）────────────────────────────────────────

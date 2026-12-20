@@ -875,6 +875,98 @@ export const CompleteRetailFollowUpSchema = z.object({
 export type CompleteRetailFollowUpInput = z.infer<typeof CompleteRetailFollowUpSchema>;
 
 // ============================================
+// 服装线 M5 复购经营：缺货登记 / 复购触达任务 / 看板
+// ============================================
+
+export const StockInterestStatusSchema = z.enum(['PENDING', 'NOTIFIED', 'CANCELLED']);
+export type StockInterestStatus = z.infer<typeof StockInterestStatusSchema>;
+
+export const STOCK_INTEREST_STATUS_META: Record<StockInterestStatus, { label: string }> = {
+  PENDING: { label: '等到货' },
+  NOTIFIED: { label: '已到货 / 已通知' },
+  CANCELLED: { label: '已取消' },
+};
+
+export const RetailOutreachTaskTypeSchema = z.enum([
+  'ARRIVAL_NOTICE',
+  'NEW_ARRIVAL',
+  'SEASON_CAMPAIGN',
+  'RECALL',
+]);
+export type RetailOutreachTaskType = z.infer<typeof RetailOutreachTaskTypeSchema>;
+
+export const RETAIL_OUTREACH_TASK_TYPE_META: Record<RetailOutreachTaskType, { label: string }> = {
+  ARRIVAL_NOTICE: { label: '到货通知' },
+  NEW_ARRIVAL: { label: '新品推荐' },
+  SEASON_CAMPAIGN: { label: '换季经营' },
+  RECALL: { label: '沉默召回' },
+};
+
+export const RetailOutreachTaskStatusSchema = z.enum(['PENDING', 'DONE', 'DISMISSED']);
+export type RetailOutreachTaskStatus = z.infer<typeof RetailOutreachTaskStatusSchema>;
+
+export const RETAIL_OUTREACH_TASK_STATUS_META: Record<RetailOutreachTaskStatus, { label: string }> =
+  {
+    PENDING: { label: '待确认' },
+    DONE: { label: '已确认发送' },
+    DISMISSED: { label: '已忽略' },
+  };
+
+/** 员工端登记缺货（顾客身份可选；有关联订单时自动带出身份） */
+export const CreateStockInterestSchema = z
+  .object({
+    skuCode: z.string().trim().min(1, '吊牌码不能为空').max(120),
+    customerName: z.string().trim().max(50).optional().nullable(),
+    phone: z.string().trim().max(30).optional().nullable(),
+    note: z.string().trim().max(200).optional().nullable(),
+    userId: z.string().min(1).optional().nullable(),
+    contactId: z.string().min(1).optional().nullable(),
+    orderId: z.string().min(1).optional().nullable(),
+  })
+  .strict();
+export type CreateStockInterestInput = z.infer<typeof CreateStockInterestSchema>;
+
+/** 员工端确认复购任务：只记录店员本人确认已发送（可附带编辑后的文案）或忽略，系统不发送任何消息 */
+export const CompleteRetailOutreachTaskSchema = z.object({
+  action: z.enum(['sent', 'dismissed']),
+  sentMessage: z.string().trim().max(1000).optional().nullable(),
+});
+export type CompleteRetailOutreachTaskInput = z.infer<typeof CompleteRetailOutreachTaskSchema>;
+
+/** 复购经营看板查询（窗口默认最近 90 天；日期 ISO 字符串） */
+export const GetRepurchaseDashboardSchema = z.object({
+  startDate: z.string().optional(),
+  endDate: z.string().optional(),
+  storeId: z.string().optional(),
+  employeeId: z.string().optional(),
+});
+export type GetRepurchaseDashboardInput = z.infer<typeof GetRepurchaseDashboardSchema>;
+
+/** 按已上架商品生成新品推荐任务草稿（只建任务不发送） */
+export const GenerateNewArrivalTasksSchema = z.object({
+  productId: z.string().min(1, '请选择商品'),
+});
+export type GenerateNewArrivalTasksInput = z.infer<typeof GenerateNewArrivalTasksSchema>;
+
+/** 生成换季经营任务草稿（只建任务不发送） */
+export const CreateSeasonCampaignSchema = z.object({
+  name: z.string().trim().min(1, '名称不能为空').max(100),
+  season: z.string().trim().max(50).optional().nullable(),
+  category: z.string().trim().max(50).optional().nullable(),
+  size: z.string().trim().max(20).optional().nullable(),
+  messageTemplate: z.string().trim().max(500).optional().nullable(),
+});
+export type CreateSeasonCampaignInput = z.infer<typeof CreateSeasonCampaignSchema>;
+
+/** 扫描生成沉默召回任务（幂等；默认个人周期 60 天 × 1.5） */
+export const GenerateRecallTasksSchema = z.object({
+  asOf: z.string().optional(),
+  defaultCycleDays: z.number().int().min(1).max(365).optional(),
+  multiplier: z.number().min(1).max(5).optional(),
+});
+export type GenerateRecallTasksInput = z.infer<typeof GenerateRecallTasksSchema>;
+
+// ============================================
 // Article Schemas（资讯内容）
 // ============================================
 

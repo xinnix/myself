@@ -382,6 +382,20 @@ async function main() {
       });
     }),
 
+    // M5 复购经营：看板 / 复购任务 / 缺货登记
+    ...(
+      [
+        ['repurchase', 'read', '查看复购经营看板 / 复购任务 / 缺货登记'],
+        ['repurchase', 'manage', '生成新品 / 换季 / 召回任务草稿'],
+      ] as const
+    ).map(([resource, action, description]) =>
+      prisma.permission.upsert({
+        where: { resource_action: { resource, action } },
+        update: {},
+        create: { resource, action, description },
+      }),
+    ),
+
     // 看板（经营看板 = 老板看结果；运营看板 = 运营看效率，含 LLM 成本）
     prisma.permission.upsert({
       where: { resource_action: { resource: 'insight', action: 'read' } },

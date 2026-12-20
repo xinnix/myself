@@ -13,6 +13,9 @@ import { PerformanceService } from '../modules/retail/services/performance.servi
 import { StaffService } from '../modules/retail/services/staff.service';
 import { RetailFollowUpService } from '../modules/retail/services/follow-up.service';
 import { TryOnService } from '../modules/retail/services/try-on.service';
+import { StockInterestService } from '../modules/retail/services/stock-interest.service';
+import { OutreachTaskService } from '../modules/retail/services/outreach-task.service';
+import { RepurchaseDashboardService } from '../modules/retail/services/repurchase-dashboard.service';
 import { WechatPayService } from '../modules/payment/services/wechat-pay.service';
 import { WechatKfApiService } from '../modules/wechat-kf/services/kf-api.service';
 import { WechatService } from '../modules/wechat/wechat.service';
@@ -59,6 +62,9 @@ let performanceServiceInstance: PerformanceService | null = null;
 let staffServiceInstance: StaffService | null = null;
 let retailFollowUpServiceInstance: RetailFollowUpService | null = null;
 let tryOnServiceInstance: TryOnService | null = null;
+let stockInterestServiceInstance: StockInterestService | null = null;
+let outreachTaskServiceInstance: OutreachTaskService | null = null;
+let repurchaseDashboardServiceInstance: RepurchaseDashboardService | null = null;
 let wechatPayServiceInstance: WechatPayService | null = null;
 let pointsServiceInstance: PointsService | null = null;
 let membershipServiceInstance: MembershipService | null = null;
@@ -210,6 +216,45 @@ export const getTryOnService = (): TryOnService => {
     throw new Error('TryOnService 未注册（应在 main.ts 启动时通过 setTryOnService 注入）');
   }
   return tryOnServiceInstance;
+};
+
+export const setStockInterestService = (service: StockInterestService) => {
+  stockInterestServiceInstance = service;
+};
+
+export const getStockInterestService = (): StockInterestService => {
+  if (!stockInterestServiceInstance) {
+    throw new Error(
+      'StockInterestService 未注册（应在 main.ts 启动时通过 setStockInterestService 注入）',
+    );
+  }
+  return stockInterestServiceInstance;
+};
+
+export const setOutreachTaskService = (service: OutreachTaskService) => {
+  outreachTaskServiceInstance = service;
+};
+
+export const getOutreachTaskService = (): OutreachTaskService => {
+  if (!outreachTaskServiceInstance) {
+    throw new Error(
+      'OutreachTaskService 未注册（应在 main.ts 启动时通过 setOutreachTaskService 注入）',
+    );
+  }
+  return outreachTaskServiceInstance;
+};
+
+export const setRepurchaseDashboardService = (service: RepurchaseDashboardService) => {
+  repurchaseDashboardServiceInstance = service;
+};
+
+export const getRepurchaseDashboardService = (): RepurchaseDashboardService => {
+  if (!repurchaseDashboardServiceInstance) {
+    throw new Error(
+      'RepurchaseDashboardService 未注册（应在 main.ts 启动时通过 setRepurchaseDashboardService 注入）',
+    );
+  }
+  return repurchaseDashboardServiceInstance;
 };
 
 export const setCopilotTaskService = (service: CopilotTaskService) => {

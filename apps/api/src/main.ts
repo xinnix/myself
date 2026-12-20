@@ -19,6 +19,9 @@ import { PerformanceService } from './modules/retail/services/performance.servic
 import { StaffService } from './modules/retail/services/staff.service';
 import { RetailFollowUpService } from './modules/retail/services/follow-up.service';
 import { TryOnService } from './modules/retail/services/try-on.service';
+import { StockInterestService } from './modules/retail/services/stock-interest.service';
+import { OutreachTaskService } from './modules/retail/services/outreach-task.service';
+import { RepurchaseDashboardService } from './modules/retail/services/repurchase-dashboard.service';
 import { WechatPayService } from './modules/payment/services/wechat-pay.service';
 import { WechatKfApiService } from './modules/wechat-kf/services/kf-api.service';
 import { WechatService } from './modules/wechat/wechat.service';
@@ -45,6 +48,9 @@ import {
   setStaffService,
   setRetailFollowUpService,
   setTryOnService,
+  setStockInterestService,
+  setOutreachTaskService,
+  setRepurchaseDashboardService,
   setWechatPayService,
   setWechatKfApiService,
   setWechatService,
@@ -210,6 +216,9 @@ async function bootstrap() {
   setStaffService(app.get(StaffService));
   setRetailFollowUpService(app.get(RetailFollowUpService));
   setTryOnService(app.get(TryOnService));
+  setStockInterestService(app.get(StockInterestService));
+  setOutreachTaskService(app.get(OutreachTaskService));
+  setRepurchaseDashboardService(app.get(RepurchaseDashboardService));
   setWechatPayService(app.get(WechatPayService));
   setWechatKfApiService(app.get(WechatKfApiService));
   setWechatService(app.get(WechatService));

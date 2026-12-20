@@ -166,6 +166,24 @@ export const ADMIN_NAV: AdminNavEntry[] = [
         permission: 'followup:read',
       },
       {
+        key: '/repurchase',
+        label: '复购经营',
+        icon: 'BarChartOutlined',
+        permission: 'repurchase:read',
+      },
+      {
+        key: '/outreach-tasks',
+        label: '复购任务',
+        icon: 'NotificationOutlined',
+        permission: 'repurchase:read',
+      },
+      {
+        key: '/stock-interests',
+        label: '缺货登记',
+        icon: 'ClockCircleOutlined',
+        permission: 'repurchase:read',
+      },
+      {
         key: '/external-orders',
         label: '公域订单',
         icon: 'FileTextOutlined',
@@ -649,6 +667,14 @@ export const GRANT_GROUPS: GrantGroupDef[] = [
         resource: 'followup',
         label: '回访任务',
         actions: [{ action: 'read', label: '查看回访任务' }],
+      },
+      {
+        resource: 'repurchase',
+        label: '复购经营',
+        actions: [
+          { action: 'read', label: '查看复购看板 / 复购任务 / 缺货登记' },
+          { action: 'manage', label: '生成新品 / 换季 / 召回任务草稿' },
+        ],
       },
       {
         resource: 'externalOrder',

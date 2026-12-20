@@ -8,6 +8,7 @@ import type {
 import { randomBytes } from 'crypto';
 import { PrismaService } from '../../../prisma/prisma.service';
 import { StockService } from './stock.service';
+import { StockInterestService } from './stock-interest.service';
 
 function generateNo(prefix: 'PO' | 'PR'): string {
   const date = new Date().toISOString().slice(2, 10).replace(/-/g, '');
@@ -24,6 +25,7 @@ export class PurchaseService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly stockService: StockService,
+    private readonly stockInterestService?: StockInterestService,
   ) {}
 
   /** 提交前校验：款号/品名/颜色/单价/数量必须齐全，且同单款色、同款色尺码不重复 */
@@ -591,6 +593,17 @@ export class PurchaseService {
             defectiveQty: row.item.defectiveQty + row.defective,
           },
         });
+      }
+
+      // M5 到货提醒：采购入库到总仓时匹配总仓库位缺货登记（门店库位由调拨收货触发）
+      if (this.stockInterestService) {
+        await this.stockInterestService.notifyArrival(
+          tx,
+          warehouseId,
+          rows
+            .filter((row) => row.accepted > 0)
+            .map((row) => ({ skuId: row.item.skuId!, quantity: row.accepted })),
+        );
       }
 
       const touched = new Map(rows.map((row) => [row.item.id, row]));

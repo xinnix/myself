@@ -12,7 +12,7 @@
 
 ## 当前状态
 
-**M0 立线 + M1 地基（SKU / 库存余额与流水 / 期初导入 / 商城选色码）进行中。** M2–M5 等摸底（`assessment.md` §13）有答案后启动。进度台账见 `docs/ROADMAP.md`，实施计划见 `docs/apparel/implementation-plan.md`。
+**M0 技术部分完成；M1 已落地；M2 采购闭环、M3 调拨与门店销售、M4 连接、M5 复购经营的不依赖外部配置部分已落地并本地验证。** 真实小程序 AppID/Secret、微信支付商户号、企微 CorpID/Secret、员工端独立 appId、真实消息发送通道与打印机/真实单据等外部条件待补。进度台账见 `docs/ROADMAP.md`，实施计划见 `docs/apparel/implementation-plan.md`。
 
 ## 五个入口
 
