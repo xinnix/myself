@@ -961,11 +961,12 @@ export const CreateSeasonCampaignSchema = z.object({
 });
 export type CreateSeasonCampaignInput = z.infer<typeof CreateSeasonCampaignSchema>;
 
-/** 扫描生成沉默召回任务（幂等；默认个人周期 60 天 × 1.5） */
+/** 扫描生成沉默召回任务（幂等；默认个人周期 60 天 × 1.5，同顾客冷却 30 天） */
 export const GenerateRecallTasksSchema = z.object({
   asOf: z.string().optional(),
   defaultCycleDays: z.number().int().min(1).max(365).optional(),
   multiplier: z.number().min(1).max(5).optional(),
+  cooldownDays: z.number().int().min(0).max(365).optional(),
 });
 export type GenerateRecallTasksInput = z.infer<typeof GenerateRecallTasksSchema>;
 

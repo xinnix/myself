@@ -12,6 +12,7 @@ import { RetailFollowUpService } from './services/follow-up.service';
 import { TryOnService } from './services/try-on.service';
 import { StockInterestService } from './services/stock-interest.service';
 import { OutreachTaskService } from './services/outreach-task.service';
+import { RecallSchedulerService } from './services/recall-scheduler.service';
 import { RepurchaseDashboardService } from './services/repurchase-dashboard.service';
 import { ReturnOrderService } from './services/return-order.service';
 import { StocktakeService } from './services/stocktake.service';
@@ -40,6 +41,7 @@ import { LlmClientService } from '../../shared/services/llm-client.service';
     TryOnService,
     StockInterestService,
     OutreachTaskService,
+    RecallSchedulerService, // @Cron 单一声明点，勿在其它模块重复 provider 或导出
     RepurchaseDashboardService,
     ReturnOrderService,
     StocktakeService,

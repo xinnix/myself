@@ -68,6 +68,14 @@ type DashboardResult = {
 
 const pct = (v: number) => `${(v * 100).toFixed(1)}%`;
 
+type RecallScheduleConfig = {
+  enabled: boolean;
+  defaultCycleDays: number;
+  multiplier: number;
+  cooldownDays: number;
+  schedule: { expression: string; runTime: string; timeZone: string };
+};
+
 const baseColumns = (dim: 'store' | 'employee'): ColumnType<Breakdown>[] => [
   {
     title: dim === 'store' ? '门店' : '员工',
@@ -126,6 +134,10 @@ export function RepurchaseDashboardPage() {
     employeeId,
   };
   const { data, isLoading } = useTrpcQuery<DashboardResult>('repurchase.dashboard', params);
+  const { data: recallSchedule } = useTrpcQuery<RecallScheduleConfig>(
+    'repurchase.recallSchedule',
+    {},
+  );
 
   const invalidate = () => {
     void queryClient.invalidateQueries({ queryKey: ['repurchase.dashboard'] });
@@ -167,12 +179,13 @@ export function RepurchaseDashboardPage() {
     scannedCustomers: number;
     created: number;
     skippedActiveRecall: number;
+    skippedCooldown?: number;
     skippedNotDue: number;
     skippedNoAssignee: number;
   }>('repurchase.generateRecallTasks', {
     onSuccess: (res) => {
       message.success(
-        `召回扫描完成：新建 ${res.created} 条（已存在/待处理 ${res.skippedActiveRecall}，未到期 ${res.skippedNotDue}，无归属 ${res.skippedNoAssignee}）`,
+        `召回扫描完成：新建 ${res.created} 条（已存在/待处理 ${res.skippedActiveRecall}，冷却中 ${res.skippedCooldown ?? 0}，未到期 ${res.skippedNotDue}，无归属 ${res.skippedNoAssignee}）`,
       );
       invalidate();
     },
@@ -286,6 +299,15 @@ export function RepurchaseDashboardPage() {
 
       <PermissionGuard permission="repurchase:manage">
         <Card size="small" title="复购任务草稿生成（只建任务，由店员本人确认后发送）">
+          <Typography.Text type="secondary" style={{ display: 'block', marginBottom: 8 }}>
+            {recallSchedule
+              ? `沉默召回服务端定时扫描：${
+                  recallSchedule.enabled
+                    ? `${recallSchedule.schedule.runTime}（${recallSchedule.schedule.timeZone}）`
+                    : '已关闭（可在「平台参数 → 沉默召回调度」开启）'
+                }；阈值 = 个人周期（默认 ${recallSchedule.defaultCycleDays} 天）× ${recallSchedule.multiplier}；同顾客 ${recallSchedule.cooldownDays} 天内不重复生成；只建草稿任务，系统不发送消息。`
+              : '沉默召回定时扫描配置加载中…'}
+          </Typography.Text>
           <Space wrap>
             <Button onClick={() => setNewArrivalOpen(true)}>生成新品推荐草稿</Button>
             <Button onClick={() => setSeasonOpen(true)}>生成换季经营草稿</Button>
