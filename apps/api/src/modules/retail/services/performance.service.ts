@@ -54,7 +54,7 @@ export class PerformanceService {
 
     const sql = `
       SELECT
-        to_char(o.created_at AT TIME ZONE 'Asia/Shanghai', 'YYYY-MM-DD') AS day,
+        to_char((o.created_at AT TIME ZONE 'UTC') AT TIME ZONE 'Asia/Shanghai', 'YYYY-MM-DD') AS day,
         o.sales_employee_id AS "employeeId",
         o.store_id AS "storeId",
         COUNT(*)::int AS "orderCount",
