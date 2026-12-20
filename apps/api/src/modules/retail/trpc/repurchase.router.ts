@@ -10,6 +10,7 @@ import {
 } from '@myself/shared';
 import {
   getOutreachTaskService,
+  getRecallSchedulerService,
   getRepurchaseDashboardService,
   getStockInterestService,
   permissionProcedure,
@@ -68,6 +69,11 @@ export const repurchaseRouter = router({
     getOutreachTaskService().listCampaigns(),
   ),
 
+  /** 沉默召回定时调度配置（每日 06:00 Asia/Shanghai；阈值与低打扰冷却口径） */
+  recallSchedule: permissionProcedure('repurchase', 'read').query(async () =>
+    getRecallSchedulerService().recallConfig(),
+  ),
+
   generateNewArrivalTasks: permissionProcedure('repurchase', 'manage')
     .input(GenerateNewArrivalTasksSchema)
     .mutation(async ({ input }) => getOutreachTaskService().generateNewArrivalTasks(input)),
@@ -80,10 +86,16 @@ export const repurchaseRouter = router({
 
   generateRecallTasks: permissionProcedure('repurchase', 'manage')
     .input(GenerateRecallTasksSchema.optional())
-    .mutation(async ({ ctx, input }) =>
-      getOutreachTaskService().generateRecallTasks({
+    .mutation(async ({ ctx, input }) => {
+      // 手动触发与定时调度共用同一份阈值/频控配置口径
+      const config = getRecallSchedulerService().recallConfig();
+      return getOutreachTaskService().generateRecallTasks({
         ...(input ?? {}),
+        defaultCycleDays: input?.defaultCycleDays ?? config.defaultCycleDays,
+        multiplier: input?.multiplier ?? config.multiplier,
+        cooldownDays: input?.cooldownDays ?? config.cooldownDays,
         adminId: ctx.user?.id ?? null,
-      }),
-    ),
+        trigger: 'MANUAL',
+      });
+    }),
 });

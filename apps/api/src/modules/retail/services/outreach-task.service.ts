@@ -15,6 +15,7 @@ import {
 const DAY_MS = 24 * 60 * 60 * 1000;
 export const RECALL_DEFAULT_CYCLE_DAYS = 60;
 export const RECALL_DEFAULT_MULTIPLIER = 1.5;
+export const RECALL_DEFAULT_COOLDOWN_DAYS = 30;
 
 const DEFAULT_SEASON_TEMPLATE =
   '{{customerName}}，换季新品已到店，{{season}}新款有空来看看，需要帮您留码随时说。';
@@ -413,13 +414,20 @@ export class OutreachTaskService {
    * 沉默召回（铁律：低打扰、只建任务）：
    * 个人复购周期 = 历史相邻支付单平均间隔；不足 2 单回落默认 60 天；
    * 距上次购买超过 周期 × 1.5 则给归属店员建一条召回草稿；
-   * 同一顾客已有 PENDING 召回或同一 dormant 段（lastOrderId 相同）只建一次。
+   * 同一顾客已有 PENDING 召回或同一 dormant 段（lastOrderId 相同）只建一次；
+   * 同一顾客距上次召回任务创建不足 cooldownDays（默认 30 天）不再生成。
    */
-  async generateRecallTasks(input: GenerateRecallTasksInput & { adminId?: string | null } = {}) {
+  async generateRecallTasks(
+    input: GenerateRecallTasksInput & {
+      adminId?: string | null;
+      trigger?: 'MANUAL' | 'SCHEDULER';
+    } = {},
+  ) {
     const asOf = input.asOf ? new Date(input.asOf) : new Date();
     if (Number.isNaN(asOf.getTime())) throw new BadRequestException('asOf 时间格式不正确');
     const defaultCycleDays = input.defaultCycleDays ?? RECALL_DEFAULT_CYCLE_DAYS;
     const multiplier = input.multiplier ?? RECALL_DEFAULT_MULTIPLIER;
+    const cooldownDays = Math.max(0, input.cooldownDays ?? RECALL_DEFAULT_COOLDOWN_DAYS);
 
     const orders = await this.prisma.order.findMany({
       where: {
@@ -535,8 +543,22 @@ export class OutreachTaskService {
       candidates.map((c) => c.assigneeId ?? ''),
     );
 
+    // 低打扰频控：同顾客距上次召回任务创建不足 cooldownDays 不再生成
+    const recentPeople = new Set<string>();
+    if (cooldownDays > 0) {
+      const since = new Date(asOf.getTime() - cooldownDays * DAY_MS);
+      const recent = await this.prisma.retailOutreachTask.findMany({
+        where: { taskType: 'RECALL', createdAt: { gte: since } },
+        select: { userId: true, contactId: true },
+      });
+      for (const r of recent) {
+        recentPeople.add(r.userId ? `u:${r.userId}` : `c:${r.contactId ?? ''}`);
+      }
+    }
+
     let created = 0;
     let skippedActiveRecall = 0;
+    let skippedCooldown = 0;
     let skippedNoAssignee = 0;
     for (const c of candidates) {
       const dedupeKey = `RECALL:${c.key}:${c.lastOrder.id}`;
@@ -545,6 +567,10 @@ export class OutreachTaskService {
         : `c:${c.identity.contactId ?? ''}`;
       if (existingKeys.has(dedupeKey) || pendingPeople.has(personKey)) {
         skippedActiveRecall += 1;
+        continue;
+      }
+      if (recentPeople.has(personKey)) {
+        skippedCooldown += 1;
         continue;
       }
       if (!c.assigneeId || !activeEmployees.has(c.assigneeId)) {
@@ -573,7 +599,9 @@ export class OutreachTaskService {
               thresholdDays: Math.round(c.thresholdDays * 10) / 10,
               multiplier,
               defaultCycleDays,
+              cooldownDays,
               generatedBy: input.adminId ?? null,
+              trigger: input.trigger ?? 'MANUAL',
             },
             userId: c.identity.userId,
             contactId: c.identity.contactId,
@@ -591,13 +619,14 @@ export class OutreachTaskService {
     }
 
     this.logger.log(
-      `召回任务扫描: asOf=${asOf.toISOString()} customers=${groups.size} created=${created} active=${skippedActiveRecall} notDue=${skippedNotDue} noAssignee=${skippedNoAssignee}`,
+      `召回任务扫描: asOf=${asOf.toISOString()} trigger=${input.trigger ?? 'MANUAL'} customers=${groups.size} created=${created} active=${skippedActiveRecall} cooldown=${skippedCooldown} notDue=${skippedNotDue} noAssignee=${skippedNoAssignee}`,
     );
     return {
       asOf: asOf.toISOString(),
       scannedCustomers: groups.size,
       created,
       skippedActiveRecall,
+      skippedCooldown,
       skippedNotDue,
       skippedNoAssignee,
     };

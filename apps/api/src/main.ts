@@ -21,6 +21,7 @@ import { RetailFollowUpService } from './modules/retail/services/follow-up.servi
 import { TryOnService } from './modules/retail/services/try-on.service';
 import { StockInterestService } from './modules/retail/services/stock-interest.service';
 import { OutreachTaskService } from './modules/retail/services/outreach-task.service';
+import { RecallSchedulerService } from './modules/retail/services/recall-scheduler.service';
 import { RepurchaseDashboardService } from './modules/retail/services/repurchase-dashboard.service';
 import { ReturnOrderService } from './modules/retail/services/return-order.service';
 import { StocktakeService } from './modules/retail/services/stocktake.service';
@@ -52,6 +53,7 @@ import {
   setTryOnService,
   setStockInterestService,
   setOutreachTaskService,
+  setRecallSchedulerService,
   setRepurchaseDashboardService,
   setReturnOrderService,
   setStocktakeService,
@@ -222,6 +224,7 @@ async function bootstrap() {
   setTryOnService(app.get(TryOnService));
   setStockInterestService(app.get(StockInterestService));
   setOutreachTaskService(app.get(OutreachTaskService));
+  setRecallSchedulerService(app.get(RecallSchedulerService));
   setRepurchaseDashboardService(app.get(RepurchaseDashboardService));
   setReturnOrderService(app.get(ReturnOrderService));
   setStocktakeService(app.get(StocktakeService));
