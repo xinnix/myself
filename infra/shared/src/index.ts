@@ -557,6 +557,7 @@ export const StockSourceTypeSchema = z.enum([
   'STOCKTAKE',
   'IMPORT',
   'PURCHASE',
+  'RETURN',
 ]);
 export type StockSourceType = z.infer<typeof StockSourceTypeSchema>;
 
@@ -690,12 +691,14 @@ export type ApplyPricingInput = z.infer<typeof ApplyPricingSchema>;
 export const SetProductPriceSchema = z.object({
   productId: z.string().min(1),
   priceFen: z.number().int().positive('零售价必须为正整数（分）'),
+  reason: z.string().trim().max(200).optional(),
 });
 export type SetProductPriceInput = z.infer<typeof SetProductPriceSchema>;
 
 export const SetSkuPriceSchema = z.object({
   skuId: z.string().min(1),
   priceFen: z.number().int().positive('SKU 价必须为正整数（分）').nullable(),
+  reason: z.string().trim().max(200).optional(),
 });
 export type SetSkuPriceInput = z.infer<typeof SetSkuPriceSchema>;
 
@@ -965,6 +968,97 @@ export const GenerateRecallTasksSchema = z.object({
   multiplier: z.number().min(1).max(5).optional(),
 });
 export type GenerateRecallTasksInput = z.infer<typeof GenerateRecallTasksSchema>;
+
+// ============================================
+// 服装线 M3 后续：退换货 / 盘点 / 改价
+// ============================================
+
+export const ReturnOrderTypeSchema = z.enum(['RETURN', 'EXCHANGE']);
+export type ReturnOrderType = z.infer<typeof ReturnOrderTypeSchema>;
+export const RETURN_ORDER_TYPE_META: Record<ReturnOrderType, { label: string }> = {
+  RETURN: { label: '退货' },
+  EXCHANGE: { label: '换货' },
+};
+
+export const ReturnRefundMethodSchema = z.enum(['CASH', 'ALIPAY', 'ORIGINAL']);
+export type ReturnRefundMethod = z.infer<typeof ReturnRefundMethodSchema>;
+export const RETURN_REFUND_METHOD_META: Record<ReturnRefundMethod, { label: string }> = {
+  CASH: { label: '现金' },
+  ALIPAY: { label: '支付宝' },
+  ORIGINAL: { label: '原路退回' },
+};
+
+export const ReturnOrderItemInputSchema = z.object({
+  orderItemId: z.string().min(1, '原订单明细不能为空'),
+  quantity: z.number().int().positive('退回数量必须大于 0'),
+});
+export type ReturnOrderItemInput = z.infer<typeof ReturnOrderItemInputSchema>;
+
+export const ExchangeItemInputSchema = z
+  .object({
+    skuId: z.string().min(1).optional(),
+    skuCode: z.string().trim().min(1).max(120).optional(),
+    quantity: z.number().int().min(1).max(99).optional().default(1),
+  })
+  .refine((v) => Boolean(v.skuId || v.skuCode), { message: '换货商品需要 skuId 或 skuCode' });
+export type ExchangeItemInput = z.infer<typeof ExchangeItemInputSchema>;
+
+export const CreateReturnOrderSchema = z
+  .object({
+    orderId: z.string().min(1, '请选择原订单'),
+    type: ReturnOrderTypeSchema.optional().default('RETURN'),
+    refundMethod: ReturnRefundMethodSchema.optional().default('ORIGINAL'),
+    reason: z.string().trim().max(200).optional().nullable(),
+    remark: z.string().trim().max(500).optional().nullable(),
+    items: z.array(ReturnOrderItemInputSchema).min(1, '至少选择一件退回商品'),
+    exchangeItems: z.array(ExchangeItemInputSchema).max(10).optional(),
+  })
+  .superRefine((v, ctx) => {
+    if (v.type === 'EXCHANGE' && !v.exchangeItems?.length) {
+      ctx.addIssue({ code: 'custom', path: ['exchangeItems'], message: '换货必须选择换入商品' });
+    }
+    if (v.type === 'RETURN' && v.exchangeItems?.length) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['exchangeItems'],
+        message: '退货单不能填写换入商品',
+      });
+    }
+  });
+export type CreateReturnOrderInput = z.infer<typeof CreateReturnOrderSchema>;
+
+export const StocktakeItemInputSchema = z
+  .object({
+    skuId: z.string().min(1).optional(),
+    skuCode: z.string().trim().min(1).max(120).optional(),
+    countedQty: z.number().int().min(0, '实点数量不能为负'),
+    reason: z.string().trim().max(200).optional().nullable(),
+  })
+  .refine((v) => Boolean(v.skuId || v.skuCode), { message: '盘点行需要 skuId 或 skuCode' });
+export type StocktakeItemInput = z.infer<typeof StocktakeItemInputSchema>;
+
+export const CreateStocktakeSchema = z.object({
+  locationId: z.string().min(1).optional(),
+  remark: z.string().trim().max(500).optional().nullable(),
+  items: z.array(StocktakeItemInputSchema).min(1, '至少盘点一个 SKU'),
+});
+export type CreateStocktakeInput = z.infer<typeof CreateStocktakeSchema>;
+
+export const PriceChangeTargetTypeSchema = z.enum(['PRODUCT', 'SKU']);
+export type PriceChangeTargetType = z.infer<typeof PriceChangeTargetTypeSchema>;
+
+export const BatchChangePriceItemSchema = z.object({
+  targetType: PriceChangeTargetTypeSchema,
+  targetId: z.string().min(1),
+  newPriceFen: z.number().int().positive('价格必须为正整数（分）'),
+});
+export type BatchChangePriceItem = z.infer<typeof BatchChangePriceItemSchema>;
+
+export const BatchChangePriceSchema = z.object({
+  items: z.array(BatchChangePriceItemSchema).min(1, '至少选择一个改价对象').max(500),
+  reason: z.string().trim().min(1, '请填写改价原因').max(200),
+});
+export type BatchChangePriceInput = z.infer<typeof BatchChangePriceSchema>;
 
 // ============================================
 // Article Schemas（资讯内容）
