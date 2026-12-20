@@ -23,6 +23,7 @@ function createRuleService(opts?: {
   };
   const contact = {
     findUnique: vi.fn(async () => (opts?.contact === undefined ? { id: 'c1' } : opts.contact)),
+    findFirst: vi.fn(async () => (opts?.contact === undefined ? null : opts.contact)),
   };
   const prisma: any = { copilotTaskRule, copilotTask, contact };
   const taskService = {
@@ -256,5 +257,59 @@ describe('CopilotTaskRulesService.onEventReceived（事件总线入口）', () =
     await expect(
       service.onEventReceived(makeEvent({ type: 'behavior.page_viewed' })),
     ).resolves.toBeUndefined();
+  });
+});
+
+describe('CopilotTaskRulesService M4：trade.order_delivered → WEAR_FOLLOW_UP', () => {
+  it('默认 3 天延迟 + ORDER/orderId 幂等键 + 标题含商品名', async () => {
+    const { service, taskService } = createRuleService();
+
+    const outcomes = await service.process(
+      makeEvent({
+        type: 'trade.order_delivered',
+        source: 'retail',
+        payload: {
+          orderId: 'o_delivered',
+          orderNo: 'SO20261220AAAAAA',
+          source: 'STORE',
+          totalAmountFen: 29900,
+          productName: '羊毛大衣',
+          salesEmployeeId: 'emp1',
+        },
+      }),
+    );
+
+    expect(outcomes[0]).toMatchObject({ matched: true, action: 'CREATE' });
+    const args = taskService.createTask.mock.calls[0][0];
+    expect(args).toMatchObject({
+      contactId: 'c1',
+      taskType: 'WEAR_FOLLOW_UP',
+      sourceType: 'ORDER',
+      sourceId: 'o_delivered',
+      subjectRef: 'o_delivered',
+    });
+    const delta = new Date(args.triggerAt).getTime() - new Date('2026-12-10T02:00:00Z').getTime();
+    expect(delta).toBe(3 * DAY_MS);
+    expect(args.title).toContain('羊毛大衣');
+    expect(args.title).toContain('回访');
+  });
+
+  it('事件无 contactId 但带 userId：经 OneID 关联 Contact 建企微待办', async () => {
+    const { service, taskService } = createRuleService({ contact: { id: 'c_by_user' } });
+
+    const outcomes = await service.process(
+      makeEvent({
+        type: 'trade.order_delivered',
+        source: 'retail',
+        contactId: null,
+        userId: 'u_1',
+        payload: { orderId: 'o2', orderNo: 'SO2', totalAmountFen: 100 },
+      }),
+    );
+
+    expect(outcomes[0]).toMatchObject({ matched: true, action: 'CREATE' });
+    const args = taskService.createTask.mock.calls[0][0];
+    expect(args.contactId).toBe('c_by_user');
+    expect(args.taskType).toBe('WEAR_FOLLOW_UP');
   });
 });

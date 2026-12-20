@@ -8,16 +8,19 @@ import { LabelService } from './services/label.service';
 import { TransferService } from './services/transfer.service';
 import { PerformanceService } from './services/performance.service';
 import { StaffService } from './services/staff.service';
+import { RetailFollowUpService } from './services/follow-up.service';
+import { TryOnService } from './services/try-on.service';
 import { RetailController } from './rest/retail.controller';
 import { RetailCatalogController } from './rest/retail-catalog.controller';
 import { StaffController } from './rest/staff.controller';
 import { StaffAuthGuard } from './rest/staff-auth.guard';
 import { WechatModule } from '../wechat/wechat.module';
+import { ContactMemoryModule } from '../contact-memory/contact-memory.module';
 import { FileStorageService } from '../../shared/services/file-storage.service';
 import { LlmClientService } from '../../shared/services/llm-client.service';
 
 @Module({
-  imports: [WechatModule],
+  imports: [WechatModule, ContactMemoryModule],
   providers: [
     StockService,
     StockImportService,
@@ -28,6 +31,8 @@ import { LlmClientService } from '../../shared/services/llm-client.service';
     TransferService,
     PerformanceService,
     StaffService,
+    RetailFollowUpService,
+    TryOnService,
     StaffAuthGuard,
     // 上游模块不导出，按 moment/knowledge 先例自行 re-provide
     FileStorageService,
@@ -43,6 +48,8 @@ import { LlmClientService } from '../../shared/services/llm-client.service';
     TransferService,
     PerformanceService,
     StaffService,
+    RetailFollowUpService,
+    TryOnService,
     StaffAuthGuard,
   ],
 })

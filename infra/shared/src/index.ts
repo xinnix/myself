@@ -841,6 +841,40 @@ export const StaffOfflinePaySchema = z.object({
 export type StaffOfflinePayInput = z.infer<typeof StaffOfflinePaySchema>;
 
 // ============================================
+// 服装线 M4 连接：试穿反馈 / 回访任务（员工端 REST + 管理端只读）
+// ============================================
+
+export const TryOnFitSchema = z.enum(['TOO_LARGE', 'EXACT', 'TOO_SMALL']);
+export type TryOnFit = z.infer<typeof TryOnFitSchema>;
+
+export const TRY_ON_FIT_META: Record<TryOnFit, { label: string }> = {
+  TOO_LARGE: { label: '偏大' },
+  EXACT: { label: '合适' },
+  TOO_SMALL: { label: '偏小' },
+};
+
+export const CreateTryOnFeedbackSchema = z
+  .object({
+    skuCode: z.string().trim().min(1, '吊牌码不能为空').max(120),
+    fit: TryOnFitSchema,
+    note: z.string().trim().max(200).optional().nullable(),
+    userId: z.string().min(1).optional().nullable(),
+    contactId: z.string().min(1).optional().nullable(),
+    orderId: z.string().min(1).optional().nullable(),
+    customerName: z.string().trim().max(50).optional().nullable(),
+  })
+  .strict();
+export type CreateTryOnFeedbackInput = z.infer<typeof CreateTryOnFeedbackSchema>;
+
+export const RetailFollowUpTaskStatusSchema = z.enum(['PENDING', 'DONE', 'DISMISSED']);
+export type RetailFollowUpTaskStatus = z.infer<typeof RetailFollowUpTaskStatusSchema>;
+
+export const CompleteRetailFollowUpSchema = z.object({
+  action: z.enum(['sent', 'dismissed']),
+});
+export type CompleteRetailFollowUpInput = z.infer<typeof CompleteRetailFollowUpSchema>;
+
+// ============================================
 // Article Schemas（资讯内容）
 // ============================================
 
@@ -2229,6 +2263,7 @@ export const CopilotTaskTypeSchema = z.enum([
   'ESCALATION',
   'AFTERSALE_FOLLOW_UP',
   'WELCOME_FOLLOW_UP',
+  'WEAR_FOLLOW_UP',
 ]);
 
 export const CopilotTaskSourceTypeSchema = z.enum([
@@ -2254,6 +2289,7 @@ export const COPILOT_TASK_TYPE_META: Record<string, { label: string }> = {
   ESCALATION: { label: '转接交接' },
   AFTERSALE_FOLLOW_UP: { label: '退款安抚' },
   WELCOME_FOLLOW_UP: { label: '新客首访' },
+  WEAR_FOLLOW_UP: { label: '穿着回访' },
 };
 
 /** 触发源展示元数据（admin 列表「来源」列） */

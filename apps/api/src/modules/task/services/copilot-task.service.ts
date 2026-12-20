@@ -11,7 +11,13 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 /** 任务创建入参（通用入口：系统事件钩子 / 规则引擎 / admin 手建共用） */
 export interface CreateCopilotTaskInput {
   contactId: string;
-  taskType: 'REPURCHASE' | 'FOLLOW_UP' | 'ESCALATION' | 'AFTERSALE_FOLLOW_UP' | 'WELCOME_FOLLOW_UP';
+  taskType:
+    | 'REPURCHASE'
+    | 'FOLLOW_UP'
+    | 'ESCALATION'
+    | 'AFTERSALE_FOLLOW_UP'
+    | 'WELCOME_FOLLOW_UP'
+    | 'WEAR_FOLLOW_UP';
   sourceType?: 'ORDER' | 'ADMIN_MANUAL' | 'KF_ESCALATION' | 'AGENT_TRIGGER' | 'EVENT' | null; // 与 sourceId 组成幂等键；null = 无触发源（手建可多条）
   sourceId?: string | null;
   title?: string | null;

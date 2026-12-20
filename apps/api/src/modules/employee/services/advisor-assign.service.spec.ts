@@ -160,9 +160,15 @@ function createService(
         const byUnionId = or.some((c) => 'unionId' in c)
           ? (opts.contactOwnerByUnionid ?? null)
           : null;
-        const owner = byUserId ?? byUnionId;
+        // assignBySeller 走直接字段查询（非 OR）
+        const byDirect =
+          !or.length && (where?.userId || where?.id || where?.contactId)
+            ? (opts.contactOwner ?? null)
+            : null;
+        const owner = byUserId ?? byUnionId ?? byDirect;
         return Promise.resolve(owner ? { ownerEmployeeId: owner } : null);
       }),
+      updateMany: vi.fn().mockResolvedValue({ count: 1 }),
       groupBy: vi.fn().mockImplementation(() => {
         return Promise.resolve(
           Object.entries(opts.friendCounts ?? {}).map(([ownerEmployeeId, count]) => ({
@@ -523,6 +529,131 @@ describe('AdvisorAssignService.resolve', () => {
 
     expect(created[0].reason).toBe('OWNER');
     expect(res.view.advisor?.id).toBe('a');
+  });
+});
+
+describe('AdvisorAssignService.assignBySeller（M4 支付即连接：顾问指向卖方）', () => {
+  it('新客成交：建 STORE_SALE/SELLER 分配单并空写 Contact 归属', async () => {
+    const { service, created, prisma, eventService } = createService({
+      employees: [emp('seller')],
+    });
+
+    const res = await service.assignBySeller({
+      employeeId: 'seller',
+      userId: 'u_new',
+      contactId: 'c_new',
+      orderId: 'o1',
+      orderNo: 'SO001',
+    });
+
+    expect(res).toMatchObject({ assigned: true, reason: 'ASSIGNED' });
+    expect(created[0]).toMatchObject({
+      subjectType: 'USER',
+      subjectId: 'u_new',
+      employeeId: 'seller',
+      source: 'STORE_SALE',
+      reason: 'SELLER',
+    });
+    expect(prisma.contact.updateMany).toHaveBeenCalledWith({
+      where: { contactId: 'c_new', ownerEmployeeId: null },
+      data: { ownerEmployeeId: 'seller' },
+    });
+    expect(eventService.emit).toHaveBeenCalledWith(
+      expect.objectContaining({
+        type: 'lifecycle.advisor_assigned',
+        userId: 'u_new',
+        payload: expect.objectContaining({ source: 'STORE_SALE', reason: 'SELLER' }),
+      }),
+    );
+  });
+
+  it('已有 ACTIVE 分配（老客）→ 粘性不改归属', async () => {
+    const { service, prisma } = createService({
+      employees: [emp('seller'), emp('old')],
+      activeAssignment: { id: 'asg_old', employeeId: 'old', assignedAt: NOW, source: 'STAFF_PAGE' },
+    });
+
+    const res = await service.assignBySeller({ employeeId: 'seller', userId: 'u_old' });
+
+    expect(res).toMatchObject({ assigned: false, assignmentId: 'asg_old', reason: 'STICKY' });
+    expect(prisma.advisorAssignment.create).not.toHaveBeenCalled();
+    expect(prisma.contact.updateMany).not.toHaveBeenCalled();
+  });
+
+  it('已有有效 Contact 归属顾问（他人）→ 不抢占、不建单', async () => {
+    const { service, prisma } = createService({
+      employees: [emp('seller'), emp('owner')],
+      contactOwner: 'owner',
+      employeeAvailability: { owner: true },
+    });
+
+    const res = await service.assignBySeller({
+      employeeId: 'seller',
+      userId: 'u1',
+      contactId: 'c1',
+    });
+
+    expect(res).toMatchObject({ assigned: false, assignmentId: null, reason: 'CONTACT_OWNER' });
+    expect(prisma.advisorAssignment.create).not.toHaveBeenCalled();
+  });
+
+  it('已有 ACTIVE 分配且 Contact 归属一致 → 返回既有分配（STICKY）', async () => {
+    const { service, prisma } = createService({
+      employees: [emp('seller'), emp('owner')],
+      contactOwner: 'owner',
+      activeAssignment: { id: 'asg_owner', employeeId: 'owner', assignedAt: NOW },
+    });
+
+    const res = await service.assignBySeller({ employeeId: 'seller', userId: 'u1' });
+
+    expect(res).toMatchObject({ assignmentId: 'asg_owner', reason: 'STICKY' });
+    expect(prisma.advisorAssignment.create).not.toHaveBeenCalled();
+  });
+
+  it('非小程序用户（无 userId 只有 contactId）→ 仅空写 Contact 归属', async () => {
+    const { service, prisma } = createService({ employees: [emp('seller')] });
+
+    const res = await service.assignBySeller({ employeeId: 'seller', contactId: 'c1' });
+
+    expect(res).toMatchObject({ assigned: false, reason: 'CONTACT_ONLY' });
+    expect(prisma.advisorAssignment.create).not.toHaveBeenCalled();
+    expect(prisma.contact.updateMany).toHaveBeenCalled();
+  });
+
+  it('卖方员工已停用 → 跳过，不建单', async () => {
+    const { service, prisma } = createService({
+      employees: [emp('seller')],
+      employeeAvailability: { seller: false },
+    });
+
+    const res = await service.assignBySeller({ employeeId: 'seller', userId: 'u1' });
+
+    expect(res).toMatchObject({ assigned: false, reason: 'EMPLOYEE_UNAVAILABLE' });
+    expect(prisma.advisorAssignment.create).not.toHaveBeenCalled();
+  });
+
+  it('无 userId 无 contactId → NO_SUBJECT', async () => {
+    const { service, prisma } = createService({ employees: [emp('seller')] });
+    const res = await service.assignBySeller({ employeeId: 'seller' });
+    expect(res).toMatchObject({ assigned: false, reason: 'NO_SUBJECT' });
+    expect(prisma.advisorAssignment.create).not.toHaveBeenCalled();
+  });
+
+  it('isEmployeeAvailable 只判 isActive：无 wecomUserid 的兜底员工仍粘性命中', async () => {
+    const { service, prisma } = createService({
+      employees: [emp('fallback')],
+      activeAssignment: { id: 'asg_fb', employeeId: 'fallback', assignedAt: NOW },
+    });
+    // 兜底员工没有企微 userid；旧实现要求 wecomUserid 非空，会误收回
+    (prisma.employee.findUnique as any).mockImplementation(({ where }: any) => {
+      if (where.id === 'fallback') return Promise.resolve({ isActive: true, wecomUserid: null });
+      return Promise.resolve(null);
+    });
+
+    const res = await service.resolve({ type: 'USER', id: 'u1' }, 'MALL');
+
+    expect(res.assignmentId).toBe('asg_fb');
+    expect(prisma.advisorAssignment.create).not.toHaveBeenCalled();
   });
 });
 

@@ -30,6 +30,7 @@ export const EVENT_SOURCES = [
   'mall',
   'copilot',
   'landing',
+  'retail',
   'system',
 ] as const;
 export type EventSource = (typeof EVENT_SOURCES)[number];
@@ -78,6 +79,17 @@ const OrderShippedPayload = z.object({
   totalAmountFen: z.number().int().nonnegative(),
   /** 多商品时为首商品概要（可空：无商品档案） */
   productName: z.string().nullable().optional(),
+});
+
+const OrderDeliveredPayload = z.object({
+  orderId: z.string(),
+  orderNo: z.string(),
+  /** 订单来源渠道（STORE / MINIAPP 等） */
+  source: z.string().max(20).optional(),
+  totalAmountFen: z.number().int().nonnegative(),
+  productName: z.string().nullable().optional(),
+  storeId: z.string().optional(),
+  salesEmployeeId: z.string().optional(),
 });
 
 const TouchMessageSentPayload = z.object({
@@ -194,6 +206,13 @@ const defs: EventTypeDef[] = [
     source: 'mall',
     description: '订单发货完成（履约钩子打点；跟进任务规则引擎的排期锚点）',
     payloadSchema: OrderShippedPayload,
+  },
+  {
+    type: 'trade.order_delivered',
+    category: 'trade',
+    source: 'retail',
+    description: '门店单确认交付完成（PAID → COMPLETED；回访任务排期锚点）',
+    payloadSchema: OrderDeliveredPayload,
   },
   {
     type: 'trade.order_cancelled',

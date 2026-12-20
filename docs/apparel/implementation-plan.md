@@ -1,11 +1,11 @@
 # 服装线实施计划
 
-> **状态**：🟡 M0 技术部分完成 / ✅ M1 已落地（代码 + 本地真库验证，2026-12-14）/ 🟡 M2 主干已落地（2026-12-19；S2 打印机、S5 真实单据、S1 小程序真机待外部条件）/ 🟡 M3 主干已落地（2026-12-19；小程序 AppID、微信支付商户号、独立员工端 appId 待外部条件；退换货/盘点/改价列为 M3 后续）
+> **状态**：🟡 M0 技术部分完成 / ✅ M1 已落地（代码 + 本地真库验证，2026-12-14）/ 🟡 M2 主干已落地（2026-12-19；S2 打印机、S5 真实单据、S1 小程序真机待外部条件）/ 🟡 M3 主干已落地（2026-12-19；小程序 AppID、微信支付商户号、独立员工端 appId 待外部条件；退换货/盘点/改价列为 M3 后续）/ 🟡 M4 不依赖微信配置部分已落地（2026-12-20；真实微信支付/小程序 AppID/企微 CorpID-Secret/员工端独立 appId 待外部条件）
 > **上游方案**：[assessment.md](assessment.md)（决策 D1–D13 以此为准）、[product-plan.md](product-plan.md)（产品逻辑）
 > **代码基线**：从如故 `weSale@2c5d7bf` 分叉（D12），本仓 HEAD 保留上游历史。
 > **进度台账**：[docs/ROADMAP.md](../ROADMAP.md)
 
-本文只写「怎么落地、按什么顺序、做完怎么验」。摸底 §13 Q1–Q9 已于 2026-12-19 答复（见 assessment.md §13），M2 已按默认假设启动，M3 主干已落地，M4–M5 仍待启动。
+本文只写「怎么落地、按什么顺序、做完怎么验」。摸底 §13 Q1–Q9 已于 2026-12-19 答复（见 assessment.md §13），M2/M3 主干与 M4 不依赖微信配置部分已落地，M5 待启动。
 
 ## 1. 分期边界
 
@@ -15,7 +15,7 @@
 | M1 商品与库存地基 | ✅ 做      | SKU、库存余额与流水、期初导入、商城选色码、线上单扣减/回补 | assessment.md §10 M1 三条验收                 |
 | M2 采购闭环       | 🟡 主干已落地 | 采购单/分批入库/建款、待定价与上架、价签预览与打印记录、识别管线 | assessment.md §10 M2；S2/S5/S1 真机与真实素材待补 |
 | M3 调拨与门店销售 | 🟡 主干已落地 | 调拨发货/收货（含差异）、门店扫码开单与线下收款、员工端 D2 绑定、业绩报表；退换货/盘点/改价列为 M3 后续 | assessment.md §10 M3；真实微信/支付与员工端独立 appId 待补 |
-| M4 连接           | ⏳ 等摸底  | 支付即连接、顾问指向卖方、回访任务                         | —                                             |
+| M4 连接           | 🟡 不依赖微信配置部分已落地 | 支付即连接（自有数据：顾问指向卖方 + 小程序结果页顾问卡）、试穿反馈、交付回访任务（员工端待办 + 管理端只读） | assessment.md §10 M4 中可离线验证部分；真实微信支付/小程序 AppID/企微配置待补 |
 | M5 复购经营       | ⏳ 等摸底  | 到货提醒、新品、换季、召回、看板                           | —                                             |
 
 ## 2. M0 立线
@@ -337,6 +337,30 @@ model StockMovement {
 - 微信支付商户号（`WX_MCH_ID` 等）：配置后门店单可走顾客扫码支付；当前线下收款登记为 Q5 兜底。
 - 员工端独立小程序 appId（如与顾客端分开）：当前员工端以 admin 的移动 H5 路由交付并已走通全链路，后续可独立成 uni-app 小程序包复用同一批 REST。
 - 退换货 / 盘点 / 改价规则：需主人拍板具体口径后再进入下一批。
+
+### 4.5 M4 落地记录与验证（2026-12-20，不依赖微信配置部分）
+
+**M4 拆解（先做 vs 等外部参数）**：
+- **本次已做（不依赖微信/支付配置）**：支付即连接中自有数据部分（订单支付后顾问指向卖方、结果页顾问卡的数据与前端渲染）、试穿反馈（员工端记录 + 管理端查看 + 可选写客户记忆）、交付回访任务（事件/规则/员工端待办/管理端查看）。
+- **等外部参数（本次仅留好接口与降级）**：微信 JSAPI 支付/回调真机（`markPaidByOrderNo` 钩子已接，但真实回调需商户号）；小程序 AppID/Secret（真实领取码 `claim-qr`、结果页真机、员工端 code2Session）；企微 CorpID/Secret（加微回调、OneID 真实打通、侧边栏真实待办——本次用 OneID 已关联 Contact 兜底）；员工端独立小程序 appId（当前沿用 admin 移动 H5 `/staff`）；已购未加微清单（依赖企微好友数据，待加微链路真实可用后做）。
+
+**范围与实现**：
+- **支付即连接 / 顾问指向卖方**：`AdvisorAssignService.assignBySeller`——支付成功（`markPaidByOrderNo` / `markOfflinePaid`）且订单有 `salesEmployeeId` 时调用；新客（无 ACTIVE 分配且无有效 Contact 归属）建 `AdvisorAssignment(source=STORE_SALE, reason=SELLER)` 并空写 `Contact.ownerEmployeeId`；已有 ACTIVE 分配、已有有效 Contact 归属（老客）保持不变；非小程序用户（仅 `contactId`）只空写归属；卖方停用跳过。`isEmployeeAvailable` 放宽为只判 `isActive`（D2 兜底员工无 `wecomUserid` 不被 resolve 收回，候选池仍要求可投递）。小程序 `pages/order/result.vue` 支付成功调用 `advisorApi.get('MALL')` 展示专属顾问卡（`delivery` 为空时仅展示姓名，不渲染加好友按钮）。
+- **试穿反馈**：新增 `TryOnFeedback` 模型（`fit: TOO_LARGE/EXACT/TOO_SMALL`，可关联 `userId`/`contactId`/`orderId`）。员工端 `GET/POST /api/retail/staff/try-ons`（校验吊牌码非占位/未删，关联订单校验本店）；有身份时复用 `ContactMemoryService.upsertManual` 写 `sourceType='tryon'` 的记忆（人工锁定），无身份散客仅留档；管理端 tRPC `connect.tryOns`（权限 `tryon:read`）+ `/try-ons` 只读列表（试穿结果筛选/搜索）。
+- **回访任务**：新增 `RetailFollowUpTask` 模型（`(orderId, taskType)` 幂等，`status: PENDING/DONE/DISMISSED`）。`confirmDelivery` 完成时发统一事件 `trade.order_delivered`（`EVENT_SOURCES` 加 `retail`，`event-catalog.ts` 注册并导出 `OrderDeliveredPayload`），规则引擎新增 `WEAR_FOLLOW_UP` 规则（默认延迟 3 天，可运营改延迟/标题/启停；事件无 `contactId` 时用 `userId` 经 OneID 找关联 Contact 建 `CopilotTask` 供侧边栏）；同时 `RetailFollowUpService.createForDeliveredOrder` 给归属卖方建员工端待办（无归属员工跳过，规则停用跳过，重复交付幂等）。员工端 `GET /api/retail/staff/followups`、`POST /api/retail/staff/followups/:id/complete`（`action: sent|dismissed`，只允许处理自己的任务，CAS 防并发）；管理端 tRPC `connect.followUps`（权限 `followup:read`）+ `/followups` 只读列表（状态筛选/搜索）。员工端「回访任务」Tab 展示标题/订单/顾客/到期状态，操作需二次确认并提示「系统不自动发送消息，由员工本人确认后联系顾客」（铁律一）。
+- **迁移与权限**：`20261220061054_add_m4_connect`（模型/枚举/可空关系 + 权限 INSERT `tryon:read`、`followup:read` + `copilot_task_rules` 规则行 INSERT `WEAR_FOLLOW_UP`）；`admin-nav.ts`、`GRANT_GROUPS`、`seed.ts`、`enums.ts` 同步。
+
+**验证**：
+- 迁移在本地库应用成功，`prisma migrate diff --from-config-datasource --to-schema` 输出 `This is an empty migration`，`prisma migrate status` 显示 87 个迁移且数据库最新。
+- `pnpm sync`、`pnpm type-check`、`pnpm lint`、`pnpm format:check` 通过；`pnpm --filter @myself/api test` 116 个测试文件 / 1349 例全绿（含新增 `m4-connect.integration.spec.ts` 真实 PostgreSQL 集成测试与 `follow-up.service.spec.ts` 5 例规则配置单测：支付即连接新客/老客/已有企微归属、确认交付生成回访任务与事件、重复交付幂等、员工端完成/忽略仅一次、试穿写 ContactMemory/散客留档/筛选；`advisor-assign.service.spec.ts` 新增 assignBySeller 与无 wecomUserid 员工粘性 8 例；规则引擎新增 WEAR_FOLLOW_UP / userId→Contact 2 例）。
+- 浏览器走查（2026-12-20，本地 API + 管理端 + 真实库）：管理端 `/try-ons` `/followups` 菜单与只读列表正常显示；员工端 `/staff` 记录试穿反馈后列表即时刷新、管理端 `/try-ons` 同步可见；员工端「回访任务」Tab 展示已到期任务，点「已完成回访」二次确认后状态变「已回访」并持久化。
+- 浏览器截图：`screenshots/m4-try-ons-data.png`、`screenshots/m4-followups-data.png`、`screenshots/m4-staff-tryons.png`、`screenshots/m4-staff-followups-done.png`（已 gitignore）。
+
+**未做 / 待外部参数**：
+- 真实微信支付商户号与回调：真实 JSAPI 支付入账后顾问指向卖方已接在 `markPaidByOrderNo`，需商户号与回调配置后真机验证。
+- 小程序 AppID/Secret：真实 `claim-qr` 领取码、支付结果页在微信内的顾问卡（含 `AdvisorCell` 插件/二维码投递）需真机验证。
+- 企微 CorpID/Secret：加微回调、真实 OneID 打通与侧边栏待办（当前规则引擎已支持 `userId` 反查已关联 Contact）、已购未加微清单需企微配置后补/验证。
+- 员工端独立小程序 appId：当前员工端以 admin 移动 H5 `/staff` 交付并通过走查；独立工程待 appId 就绪。
 
 ## 5. 风险与未决
 

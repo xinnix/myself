@@ -368,6 +368,20 @@ async function main() {
       }),
     ),
 
+    // M4 连接：试穿反馈 / 回访任务（管理端只读）
+    ...(['tryon:read', 'followup:read'] as const).map((key) => {
+      const [resource, action] = key.split(':') as [string, string];
+      return prisma.permission.upsert({
+        where: { resource_action: { resource, action } },
+        update: {},
+        create: {
+          resource,
+          action,
+          description: resource === 'tryon' ? '查看试穿反馈' : '查看回访任务',
+        },
+      });
+    }),
+
     // 看板（经营看板 = 老板看结果；运营看板 = 运营看效率，含 LLM 成本）
     prisma.permission.upsert({
       where: { resource_action: { resource: 'insight', action: 'read' } },

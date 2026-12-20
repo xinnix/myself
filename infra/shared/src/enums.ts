@@ -36,6 +36,7 @@ export const AdvisorAssignSourceEnum = z.enum([
   'KF_UPGRADE',
   'USER_ROTATE',
   'ADMIN',
+  'STORE_SALE',
 ]);
 export type AdvisorAssignSource = z.infer<typeof AdvisorAssignSourceEnum>;
 
@@ -145,6 +146,7 @@ export const CopilotTaskTypeEnum = z.enum([
   'ESCALATION',
   'AFTERSALE_FOLLOW_UP',
   'WELCOME_FOLLOW_UP',
+  'WEAR_FOLLOW_UP',
 ]);
 export type CopilotTaskType = z.infer<typeof CopilotTaskTypeEnum>;
 

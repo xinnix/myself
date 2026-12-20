@@ -154,6 +154,18 @@ export const ADMIN_NAV: AdminNavEntry[] = [
         permission: 'performance:read',
       },
       {
+        key: '/try-ons',
+        label: '试穿反馈',
+        icon: 'BulbOutlined',
+        permission: 'tryon:read',
+      },
+      {
+        key: '/followups',
+        label: '回访任务',
+        icon: 'ClockCircleOutlined',
+        permission: 'followup:read',
+      },
+      {
         key: '/external-orders',
         label: '公域订单',
         icon: 'FileTextOutlined',
@@ -627,6 +639,16 @@ export const GRANT_GROUPS: GrantGroupDef[] = [
         resource: 'performance',
         label: '业绩报表',
         actions: [{ action: 'read', label: '查看门店 / 员工业绩' }],
+      },
+      {
+        resource: 'tryon',
+        label: '试穿反馈',
+        actions: [{ action: 'read', label: '查看试穿反馈' }],
+      },
+      {
+        resource: 'followup',
+        label: '回访任务',
+        actions: [{ action: 'read', label: '查看回访任务' }],
       },
       {
         resource: 'externalOrder',

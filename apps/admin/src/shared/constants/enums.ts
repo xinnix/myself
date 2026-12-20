@@ -54,6 +54,7 @@ export const AdvisorAssignSourceOptions = [
   { label: 'KF_UPGRADE', value: 'KF_UPGRADE' },
   { label: 'USER_ROTATE', value: 'USER_ROTATE' },
   { label: 'ADMIN', value: 'ADMIN' },
+  { label: 'STORE_SALE', value: 'STORE_SALE' },
 ] as const;
 
 export const IntentCategoryOptions = [
