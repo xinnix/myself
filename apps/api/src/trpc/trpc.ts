@@ -16,6 +16,7 @@ import { TryOnService } from '../modules/retail/services/try-on.service';
 import { StockInterestService } from '../modules/retail/services/stock-interest.service';
 import { OutreachTaskService } from '../modules/retail/services/outreach-task.service';
 import { RecallSchedulerService } from '../modules/retail/services/recall-scheduler.service';
+import { SeasonSchedulerService } from '../modules/retail/services/season-scheduler.service';
 import { RepurchaseDashboardService } from '../modules/retail/services/repurchase-dashboard.service';
 import { ReturnOrderService } from '../modules/retail/services/return-order.service';
 import { StocktakeService } from '../modules/retail/services/stocktake.service';
@@ -68,6 +69,7 @@ let tryOnServiceInstance: TryOnService | null = null;
 let stockInterestServiceInstance: StockInterestService | null = null;
 let outreachTaskServiceInstance: OutreachTaskService | null = null;
 let recallSchedulerServiceInstance: RecallSchedulerService | null = null;
+let seasonSchedulerServiceInstance: SeasonSchedulerService | null = null;
 let repurchaseDashboardServiceInstance: RepurchaseDashboardService | null = null;
 let returnOrderServiceInstance: ReturnOrderService | null = null;
 let stocktakeServiceInstance: StocktakeService | null = null;
@@ -261,6 +263,19 @@ export const getRecallSchedulerService = (): RecallSchedulerService => {
     );
   }
   return recallSchedulerServiceInstance;
+};
+
+export const setSeasonSchedulerService = (service: SeasonSchedulerService) => {
+  seasonSchedulerServiceInstance = service;
+};
+
+export const getSeasonSchedulerService = (): SeasonSchedulerService => {
+  if (!seasonSchedulerServiceInstance) {
+    throw new Error(
+      'SeasonSchedulerService 未注册（应在 main.ts 启动时通过 setSeasonSchedulerService 注入）',
+    );
+  }
+  return seasonSchedulerServiceInstance;
 };
 
 export const setRepurchaseDashboardService = (service: RepurchaseDashboardService) => {

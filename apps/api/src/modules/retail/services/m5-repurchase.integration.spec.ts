@@ -388,6 +388,39 @@ describeDb('M5 复购经营（真实 PostgreSQL）', () => {
       expect(done?.sentMessage).toBe(task.draftMessage);
     });
 
+    it('定时换季草稿：同 scheduleKey 幂等，只建待确认草稿不重复生成', async () => {
+      const buyer = await createUser('定时换季买家');
+      await createPaidOrder({
+        userId: buyer,
+        storeId: shopId,
+        salesEmployeeId: employee1Id,
+        at: new Date('2030-03-01T10:00:00+08:00'),
+      });
+      const scheduleKey = `SEASON:2030秋冬:test-${suffix}`;
+      const input = { name: `换季调度草稿-${suffix}`, season: '2030秋冬' };
+
+      const first = await outreachTaskService.createSeasonCampaign(null, input, {
+        trigger: 'SCHEDULER',
+        scheduleKey,
+      });
+      expect(first.created).toBeGreaterThanOrEqual(1);
+      expect(first.skippedExisting).toBe(false);
+
+      const second = await outreachTaskService.createSeasonCampaign(null, input, {
+        trigger: 'SCHEDULER',
+        scheduleKey,
+      });
+      expect(second).toMatchObject({ created: 0, skippedExisting: true });
+      expect(second.campaign?.id).toBe(first.campaign?.id);
+
+      const tasks = await prisma.retailOutreachTask.findMany({
+        where: { campaignId: first.campaign?.id },
+      });
+      expect(tasks).toHaveLength(first.created);
+      expect(tasks[0].payload).toMatchObject({ trigger: 'SCHEDULER', scheduleKey });
+      expect(tasks.every((t) => t.status === 'PENDING' && t.sentMessage === null)).toBe(true);
+    });
+
     it('沉默召回：超过个人周期 1.5 倍才建，低打扰幂等', async () => {
       const buyer = await createUser('沉睡买家');
       const recentBuyer = await createUser('近期买家');

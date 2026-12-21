@@ -76,6 +76,15 @@ type RecallScheduleConfig = {
   schedule: { expression: string; runTime: string; timeZone: string };
 };
 
+type SeasonScheduleConfig = {
+  enabled: boolean;
+  intervalDays: number;
+  category: string | null;
+  size: string | null;
+  messageTemplate: string;
+  schedule: { expression: string; runTime: string; timeZone: string };
+};
+
 const baseColumns = (dim: 'store' | 'employee'): ColumnType<Breakdown>[] => [
   {
     title: dim === 'store' ? '门店' : '员工',
@@ -136,6 +145,10 @@ export function RepurchaseDashboardPage() {
   const { data, isLoading } = useTrpcQuery<DashboardResult>('repurchase.dashboard', params);
   const { data: recallSchedule } = useTrpcQuery<RecallScheduleConfig>(
     'repurchase.recallSchedule',
+    {},
+  );
+  const { data: seasonSchedule } = useTrpcQuery<SeasonScheduleConfig>(
+    'repurchase.seasonSchedule',
     {},
   );
 
@@ -307,6 +320,17 @@ export function RepurchaseDashboardPage() {
                     : '已关闭（可在「平台参数 → 沉默召回调度」开启）'
                 }；阈值 = 个人周期（默认 ${recallSchedule.defaultCycleDays} 天）× ${recallSchedule.multiplier}；同顾客 ${recallSchedule.cooldownDays} 天内不重复生成；只建草稿任务，系统不发送消息。`
               : '沉默召回定时扫描配置加载中…'}
+          </Typography.Text>
+          <Typography.Text type="secondary" style={{ display: 'block', marginBottom: 8 }}>
+            {seasonSchedule
+              ? `换季草稿服务端定时扫描：${
+                  seasonSchedule.enabled
+                    ? `${seasonSchedule.schedule.runTime}（${seasonSchedule.schedule.timeZone}）`
+                    : '已关闭（可在「平台参数 → 换季草稿调度」开启）'
+                }；每 ${seasonSchedule.intervalDays} 天最多自动生成一份，按上海时区当前季节（如 2026秋冬）圈定${
+                  seasonSchedule.category ? `「${seasonSchedule.category}」` : ''
+                }${seasonSchedule.size ? `「${seasonSchedule.size}」码` : ''}历史购买顾客；只建草稿任务，系统不发送消息。`
+              : '换季草稿定时扫描配置加载中…'}
           </Typography.Text>
           <Space wrap>
             <Button onClick={() => setNewArrivalOpen(true)}>生成新品推荐草稿</Button>

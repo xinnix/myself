@@ -114,3 +114,164 @@ describe('OutreachTaskService.generateRecallTasks 低打扰频控', () => {
     );
   });
 });
+
+describe('OutreachTaskService.createSeasonCampaign 定时调度幂等', () => {
+  function createSeasonService(opts?: {
+    existingCampaign?: any;
+    orders?: any[];
+    activeEmployees?: { id: string }[];
+    createCampaignImpl?: (args: any) => Promise<any>;
+  }) {
+    const prisma: any = {
+      retailCampaign: {
+        findUnique: vi.fn(async () => opts?.existingCampaign ?? null),
+        create: vi.fn(
+          opts?.createCampaignImpl ??
+            (async ({ data }: any) => ({
+              id: 'camp_1',
+              ...data,
+              createdAt: new Date('2026-12-21T06:30:00+08:00'),
+            })),
+        ),
+        update: vi.fn(async ({ data }: any) => ({ id: 'camp_1', ...data })),
+      },
+      order: { findMany: vi.fn(async () => opts?.orders ?? []) },
+      employee: { findMany: vi.fn(async () => opts?.activeEmployees ?? [{ id: 'emp1' }]) },
+      store: { findMany: vi.fn(async () => []) },
+      retailOutreachTask: {
+        create: vi.fn(async ({ data }: any) => ({ id: 'task_1', ...data })),
+      },
+    };
+    return { service: new OutreachTaskService(prisma), prisma };
+  }
+
+  const seasonOrder = {
+    id: 'o1',
+    userId: 'u1',
+    contactId: null,
+    storeId: 's1',
+    salesEmployeeId: 'emp1',
+    user: { id: 'u1', nickname: '顾客', phone: null },
+    contact: null,
+  };
+
+  it('已有同 scheduleKey 的草稿 → 直接返回已有草稿，不建 campaign/任务', async () => {
+    const { service, prisma } = createSeasonService({
+      existingCampaign: { id: 'camp_old', name: '2026秋冬换季经营草稿', targetCount: 2 },
+    });
+
+    const res = await service.createSeasonCampaign(
+      null,
+      { name: '2026秋冬换季经营草稿', season: '2026秋冬' },
+      { trigger: 'SCHEDULER', scheduleKey: 'SEASON:2026秋冬:2026-12-21' },
+    );
+
+    expect(res).toMatchObject({
+      campaign: { id: 'camp_old', targetCount: 2 },
+      created: 0,
+      skippedExisting: true,
+    });
+    expect(prisma.retailCampaign.create).not.toHaveBeenCalled();
+    expect(prisma.order.findMany).not.toHaveBeenCalled();
+    expect(prisma.retailOutreachTask.create).not.toHaveBeenCalled();
+  });
+
+  it('SCHEDULER 模式下无可归属顾客 → 不建空草稿', async () => {
+    const { service, prisma } = createSeasonService({
+      orders: [{ ...seasonOrder, salesEmployeeId: null }],
+      activeEmployees: [],
+    });
+
+    const res = await service.createSeasonCampaign(
+      null,
+      { name: '2026秋冬换季经营草稿', season: '2026秋冬' },
+      { trigger: 'SCHEDULER', scheduleKey: 'SEASON:2026秋冬:2026-12-21' },
+    );
+
+    expect(res).toMatchObject({
+      campaign: null,
+      created: 0,
+      skippedNoAssignee: 1,
+      skippedExisting: false,
+    });
+    expect(prisma.retailCampaign.create).not.toHaveBeenCalled();
+    expect(prisma.retailOutreachTask.create).not.toHaveBeenCalled();
+  });
+
+  it('手动模式无可归属顾客保持原行为：照建草稿且 targetCount=0', async () => {
+    const { service, prisma } = createSeasonService({
+      orders: [{ ...seasonOrder, salesEmployeeId: null }],
+      activeEmployees: [],
+    });
+
+    const res = await service.createSeasonCampaign(null, {
+      name: '手动换季草稿',
+      season: '2026秋冬',
+    });
+
+    expect(res).toMatchObject({ created: 0, skippedNoAssignee: 1, skippedExisting: false });
+    expect(res.campaign).toMatchObject({ id: 'camp_1', targetCount: 0 });
+    expect(prisma.retailCampaign.create).toHaveBeenCalledTimes(1);
+  });
+
+  it('SCHEDULER 生成草稿：写 scheduleKey，任务 payload 记录 trigger/scheduleKey', async () => {
+    const { service, prisma } = createSeasonService({
+      orders: [seasonOrder],
+    });
+
+    const res = await service.createSeasonCampaign(
+      null,
+      { name: '2026秋冬换季经营草稿', season: '2026秋冬' },
+      { trigger: 'SCHEDULER', scheduleKey: 'SEASON:2026秋冬:2026-12-21' },
+    );
+
+    expect(res).toMatchObject({ created: 1, skippedExisting: false });
+    expect(prisma.retailCampaign.create.mock.calls[0][0].data).toMatchObject({
+      name: '2026秋冬换季经营草稿',
+      season: '2026秋冬',
+      scheduleKey: 'SEASON:2026秋冬:2026-12-21',
+      createdById: null,
+    });
+    const taskData = prisma.retailOutreachTask.create.mock.calls[0][0].data;
+    expect(taskData).toMatchObject({
+      taskType: 'SEASON_CAMPAIGN',
+      dedupeKey: 'SEASON:camp_1:u1',
+      assigneeId: 'emp1',
+    });
+    expect(taskData.payload).toMatchObject({
+      trigger: 'SCHEDULER',
+      scheduleKey: 'SEASON:2026秋冬:2026-12-21',
+      generatedBy: null,
+    });
+  });
+
+  it('并发创建撞唯一键 P2002 → 回查已有草稿返回 skippedExisting', async () => {
+    const existing = { id: 'camp_race', name: '2026秋冬换季经营草稿' };
+    let findUniqueCalls = 0;
+    const { service } = createSeasonService({
+      orders: [seasonOrder],
+      createCampaignImpl: async () => {
+        const err: any = new Error('unique');
+        err.code = 'P2002';
+        throw err;
+      },
+    });
+    // 第一次查不存在，P2002 后回查找到已有草稿
+    (service as any).prisma.retailCampaign.findUnique = vi.fn(async () => {
+      findUniqueCalls += 1;
+      return findUniqueCalls === 1 ? null : existing;
+    });
+
+    const res = await service.createSeasonCampaign(
+      null,
+      { name: '2026秋冬换季经营草稿', season: '2026秋冬' },
+      { trigger: 'SCHEDULER', scheduleKey: 'SEASON:2026秋冬:2026-12-21' },
+    );
+
+    expect(res).toMatchObject({
+      campaign: { id: 'camp_race' },
+      created: 0,
+      skippedExisting: true,
+    });
+  });
+});

@@ -16,7 +16,7 @@
 | M2 采购闭环       | 🟡 主干已落地 | 采购单/分批入库/建款、待定价与上架、价签预览与打印记录、识别管线 | assessment.md §10 M2；S2/S5/S1 真机与真实素材待补 |
 | M3 调拨与门店销售 | ✅ 主干与后续已落地 | 调拨发货/收货（含差异）、门店扫码开单与线下收款、员工端 D2 绑定、业绩报表；退换货、盘点（ADJUST）、改价（权限+审计） | assessment.md §10 M3；真实微信/支付与员工端独立 appId 待补；退换货/盘点/改价口径待主人确认 |
 | M4 连接           | 🟡 不依赖微信配置部分已落地 | 支付即连接（自有数据：顾问指向卖方 + 小程序结果页顾问卡）、试穿反馈、交付回访任务（员工端待办 + 管理端只读） | assessment.md §10 M4 中可离线验证部分；真实微信支付/小程序 AppID/企微配置待补 |
-| M5 复购经营       | 🟡 不依赖外部配置部分已落地 | 缺货登记与到货通知任务、新品/换季/召回任务草稿、沉默召回服务端定时调度（每日 06:00 Asia/Shanghai，只建员工确认草稿）、复购经营看板（自有数据指标） | assessment.md §10 M5 中自有数据可验证部分；真实发送通道/企微加微数据待补 |
+| M5 复购经营       | 🟡 不依赖外部配置部分已落地 | 缺货登记与到货通知任务、新品/换季/召回任务草稿、换季草稿与沉默召回服务端定时调度（每日 06:30/06:00 Asia/Shanghai，只建员工确认草稿）、复购经营看板（自有数据指标） | assessment.md §10 M5 中自有数据可验证部分；真实发送通道/企微加微数据待补 |
 
 ## 2. M0 立线
 
@@ -391,33 +391,33 @@ model StockMovement {
 ### 4.6 M5 落地记录与验证（2026-12-20，不依赖外部配置部分）
 
 **M5 拆解（先做 vs 等外部参数）**：
-- **本次已做（自有数据可离线/本地验证）**：缺货登记与到货通知任务（调拨收货 / 采购入库同事务匹配）、新品任务、换季任务草稿、沉默召回任务（管理端手动 + 服务端定时调度）、复购经营看板（营收/订单/客单价、复购率、按门店/员工聚合、漏斗）。所有触达动作均只生成任务与话术草稿，由员工本人在员工端点「已发送（本人确认）」或「忽略」，系统内无任何发送调用（铁律 6）。
-- **等外部参数（本次留好接口/占位与降级）**：真实微信/企微消息发送通道与模板消息、真实支付回调（看板数据当前来自 `orders` 已有字段与线下收款标记）、企微好友关系与加微率（看板返回 `{available:false, reason}` 占位，只观察不考核）、已购未加微清单；换季草稿仍由管理端手动创建（无自动换季规则口径）。
+- **本次已做（自有数据可离线/本地验证）**：缺货登记与到货通知任务（调拨收货 / 采购入库同事务匹配）、新品任务、换季任务草稿（管理端手动 + 服务端定时调度）、沉默召回任务（管理端手动 + 服务端定时调度）、复购经营看板（营收/订单/客单价、复购率、按门店/员工聚合、漏斗）。所有触达动作均只生成任务与话术草稿，由员工本人在员工端点「已发送（本人确认）」或「忽略」，系统内无任何发送调用（铁律 6）。
+- **等外部参数（本次留好接口/占位与降级）**：真实微信/企微消息发送通道与模板消息、真实支付回调（看板数据当前来自 `orders` 已有字段与线下收款标记）、企微好友关系与加微率（看板返回 `{available:false, reason}` 占位，只观察不考核）、已购未加微清单；换季调度季节标签按上海时区推导（若需自定义上新日期/多季划分再扩展）。
 
 **范围与实现**：
 - **缺货登记 `StockInterest`**：员工端 `GET/POST /api/retail/staff/stock-interests`（可按吊牌码/SKU、顾客称呼、联系方式、备注登记；同店同 SKU 已有 PENDING 且有身份时复用返回 `duplicate:true`）；管理端 tRPC `repurchase.stockInterests` + `/stock-interests` 列表。调拨收货（`TransferService.receive`）与采购入库（`PurchaseService.receive`）在同一事务内调用 `StockInterestService.notifyArrival(tx, locationId, arriving)`：匹配到货库位的 PENDING 登记 → CAS 置 `NOTIFIED` → 生成 `ARRIVAL_NOTICE` 任务（`dedupeKey = ARRIVAL:{interestId}` 幂等，P2002 忽略）。
 - **统一触达任务 `RetailOutreachTask`**：类型 `ARRIVAL_NOTICE` / `NEW_ARRIVAL` / `SEASON_CAMPAIGN` / `RECALL`，状态 `PENDING` / `DONE` / `DISMISSED`，`dedupeKey` 唯一；`draftMessage` 系统起草、`sentMessage` 为员工本人编辑确认后的文案；`doneAt`/`handledBy` 记录确认人与时间。员工端 `GET /api/retail/staff/outreach-tasks`、`POST /api/retail/staff/outreach-tasks/:id/complete`（CAS 只允许处理本人 PENDING 任务）。管理端 `repurchase.outreachTasks` + `/outreach-tasks` 列表（可筛选类型/状态，展示草稿与确认文案）。
 - **新品任务**：管理端 `repurchase.generateNewArrivalTasks`（按已上架 `productId` 生成）——匹配同分类（有分类时）且买过同尺码的历史支付顾客，归因 `salesEmployeeId ?? contact.ownerEmployeeId`，`dedupeKey = NEW_ARRIVAL:{productId}:{customerKey}` 幂等；默认话术由 `outreach-copy.ts` 起草。
-- **换季草稿**：管理端 `repurchase.createSeasonCampaign` + `/repurchase` 弹窗填写名称/季节/品类/尺码/模板（支持 `{{customerName}} {{storeName}} {{employeeName}} {{season}} {{category}} {{name}}`）；`RetailCampaign` 记录草稿，按历史购买筛选圈定顾客只建 `SEASON_CAMPAIGN` 任务（`SEASON:{campaignId}:{customerKey}`），不发送；无归属/停用员工跳过。
+- **换季草稿**：管理端 `repurchase.createSeasonCampaign` + `/repurchase` 弹窗填写名称/季节/品类/尺码/模板（支持 `{{customerName}} {{storeName}} {{employeeName}} {{season}} {{category}} {{name}}`）；`RetailCampaign` 记录草稿，按历史购买筛选圈定顾客只建 `SEASON_CAMPAIGN` 任务（`SEASON:{campaignId}:{customerKey}`），不发送；无归属/停用员工跳过。**服务端定时调度 `SeasonSchedulerService`**：`@Cron('30 6 * * *', { timeZone: 'Asia/Shanghai' })` 每日 06:30 错峰检查，距最近一份定时换季草稿（`scheduleKey not null`）不足 `intervalDays`（默认 180 天）则跳过；季节标签按上海时区推导（3–8 月 `${year}春夏`，9–12 月 `${year}秋冬`，1–2 月 `${year-1}秋冬`），以 `SEASON:{季节}:{上海日期}` 写入 `RetailCampaign.scheduleKey` 可空唯一列作为幂等键（并发 P2002 回查返回已有草稿）；调用同一 `createSeasonCampaign(null, input, { trigger: 'SCHEDULER', scheduleKey })`，无归属顾客时不建空草稿（手动创建保持原行为），任务 `payload` 记录 `trigger` / `scheduleKey` / `generatedBy`，仍只建待员工本人确认草稿。平台参数「换季草稿调度」组：`RETAIL_SEASON_CRON_ENABLED`（默认开启）、`RETAIL_SEASON_INTERVAL_DAYS`（默认 180，1–365 整数）、`RETAIL_SEASON_CATEGORY`（默认空）、`RETAIL_SEASON_SIZE`（默认空）、`RETAIL_SEASON_MESSAGE_TEMPLATE`（留空用默认文案），非法/超长值回退默认并告警；管理端 `repurchase.seasonSchedule` 返回当前配置。
 - **沉默召回**：管理端 `repurchase.generateRecallTasks` 手动扫描 + 服务端 `RecallSchedulerService` 定时扫描（`@Cron('0 6 * * *', { timeZone: 'Asia/Shanghai' })` 每日 06:00）。个人周期 = 相邻支付单平均间隔（<2 单回落默认 60 天），阈值 `cycle × 1.5`；低打扰：同人已有 PENDING 任务或同 `RECALL:{customerKey}:{lastOrderId}` 不重复生成，同一顾客距上次召回任务创建不足冷却天数（默认 30 天，0 关闭）不再生成；无归属/停用员工跳过。手动与定时共用同一份平台参数配置（`RETAIL_RECALL_CRON_ENABLED` 默认开启、`RETAIL_RECALL_DEFAULT_CYCLE_DAYS` 默认 60、`RETAIL_RECALL_MULTIPLIER` 默认 1.5、`RETAIL_RECALL_COOLDOWN_DAYS` 默认 30，非法值回退默认并告警），均只生成待员工本人确认的召回草稿任务，不进入真实发送通道；`payload.trigger` 区分 `MANUAL` / `SCHEDULER`，重入保护与 `dedupeKey` 保证幂等。
 - **复购经营看板 `RepurchaseDashboardService`**：`repurchase.dashboard`（权限 `repurchase:read`，默认最近 90 天）用三条 CTE SQL 计算营收/订单/客单价、90 天复购率（窗口内支付且已识别顾客中，此前买过或窗口内 ≥2 单占比，按窗口内首单门店/员工归因，散客排除）、按门店/按员工聚合、漏斗（支付单 → 支付顾客 → 记忆顾客 → 已完成回访任务 → 已确认复购触达 → 复购顾客）；企微加微指标返回 `{available:false, reason:'待企微配置，仅观察不考核'}` 占位；管理端 `/repurchase` 展示卡片、漏斗、按门店/员工表格与生成按钮。
-- **迁移与权限**：`20261220120000_add_m5_repurchase_ops`（`prisma migrate diff` 生成 + 权限 INSERT `repurchase:read`、`repurchase:manage`）；`admin-nav.ts`（交易组新增复购经营/复购任务/缺货登记）、`GRANT_GROUPS`、`seed.ts`、`enums.ts` 同步。沉默召回调度只新增 `SystemSetting` 平台参数（`settings-catalog.ts` 新分组 `retail-recall`），无 Schema 迁移。
-- **前端**：管理端新增 `/repurchase`、`/outreach-tasks`、`/stock-interests`（复用 `StandardListPage`）；`/repurchase` 展示沉默召回定时调度状态（每日 06:00 Asia/Shanghai、阈值与冷却天数，来自 `repurchase.recallSchedule`）；员工端 `/staff` 新增「复购任务」Tab（草稿可编辑、二次确认「已发送（本人确认）」/「忽略」、本店缺货登记列表、扫码开单缺货行可登记缺货）。
+- **迁移与权限**：`20261220120000_add_m5_repurchase_ops`（`prisma migrate diff` 生成 + 权限 INSERT `repurchase:read`、`repurchase:manage`）；`admin-nav.ts`（交易组新增复购经营/复购任务/缺货登记）、`GRANT_GROUPS`、`seed.ts`、`enums.ts` 同步。沉默召回调度只新增 `SystemSetting` 平台参数（`settings-catalog.ts` 新分组 `retail-recall`），无 Schema 迁移；换季草稿调度新增迁移 `20261221120000_add_m5_season_schedule`（`retail_campaigns.schedule_key TEXT` 可空唯一列）与平台参数分组 `retail-season`。
+- **前端**：管理端新增 `/repurchase`、`/outreach-tasks`、`/stock-interests`（复用 `StandardListPage`）；`/repurchase` 展示沉默召回定时调度状态（每日 06:00 Asia/Shanghai、阈值与冷却天数，来自 `repurchase.recallSchedule`）与换季草稿定时调度状态（每日 06:30 Asia/Shanghai、周期天数与默认筛选，来自 `repurchase.seasonSchedule`）；员工端 `/staff` 新增「复购任务」Tab（草稿可编辑、二次确认「已发送（本人确认）」/「忽略」、本店缺货登记列表、扫码开单缺货行可登记缺货）。
 
 **验证**：
-- 迁移在本地库应用成功，`prisma migrate diff --from-config-datasource --to-schema` 输出 `This is an empty migration`，`prisma migrate status` 显示 88 个迁移且数据库最新；`prisma db seed` 成功。
-- `pnpm sync`、`pnpm type-check`、`pnpm lint`、`pnpm format:check` 通过；`pnpm --filter @myself/api test` 121 个测试文件 / 1380 例全绿（含新增 `m5-repurchase.integration.spec.ts` 真实 PostgreSQL 集成测试 5 例：缺货登记→调拨收货→到货任务幂等→员工确认；新品匹配与幂等；换季只建任务且员工确认；召回阈值/低打扰/幂等；看板复购率/归因/散客排除/加微占位/记忆漏斗；新增 `recall-scheduler.service.spec.ts` 8 例：默认/覆盖/非法配置回退、开关关闭跳过、调用同一 service 且 trigger=SCHEDULER、异常捕获、重入保护、`@Cron` 每日 06:00/Asia/Shanghai 元数据；`outreach-task.service.spec.ts` 3 例：冷却期内跳过、cooldownDays=0 关闭冷却与 SCHEDULER payload、非法 asOf 拒绝）。
-- 迁移检查：临时全新库 `prisma migrate deploy` 90 个迁移全部应用通过；`prisma migrate diff --from-config-datasource --to-schema prisma/schema.prisma --script` 输出空迁移（无差异）；临时库 `prisma db seed` 通过（后清理临时库）。本次无 Schema 变更。
+- 迁移在本地库应用成功，`prisma migrate diff --from-config-datasource --to-schema` 输出 `This is an empty migration`，`prisma migrate status` 显示 91 个迁移且数据库最新；`prisma db seed` 成功。
+- `pnpm sync`、`pnpm type-check`、`pnpm lint`、`pnpm format:check` 通过；`pnpm --filter @myself/api test` 122 个测试文件 / 1401 例全绿（含 `m5-repurchase.integration.spec.ts` 真实 PostgreSQL 集成测试 6 例：缺货登记→调拨收货→到货任务幂等→员工确认；新品匹配与幂等；换季只建任务且员工确认；定时换季同 scheduleKey 幂等；召回阈值/低打扰/幂等；看板复购率/归因/散客排除/加微占位/记忆漏斗；`recall-scheduler.service.spec.ts` 8 例与 `season-scheduler.service.spec.ts` 15 例：默认/覆盖/非法配置回退、开关关闭跳过、调用同一 service 且 trigger=SCHEDULER、周期跳过/恢复、异常捕获、重入保护、`@Cron` 元数据与上海时区季节/日期边界；`outreach-task.service.spec.ts` 8 例：召回冷却 3 例 + 换季草稿 scheduleKey 幂等/空草稿跳过/手动行为/P2002 并发 5 例）。
+- 迁移检查：临时全新库 `prisma migrate deploy` 91 个迁移全部应用通过；`prisma migrate diff --from-config-datasource --to-schema prisma/schema.prisma --script` 输出空迁移（无差异）；临时库清理完毕。本次新增可空唯一列 `retail_campaigns.schedule_key`。
 - 浏览器走查（2026-12-20，本地 API + 管理端 + 真实库）：
   - 既有 M5 走查：管理端 `/repurchase` 看板数据、按门店/员工表、漏斗与加微占位正常；生成换季草稿 3 条任务、召回扫描新建 1 条；员工端 `/staff` 「复购任务」Tab 展示任务，编辑草稿后点「已发送（本人确认）」二次确认 → 状态变「已确认发送」并记录确认文案，管理端 `/outreach-tasks` 同步显示 `已确认发送`；员工端登记缺货 → 本店缺货列表与管理端 `/stock-interests` 均出现 `等到货` 记录。
   - 本次定时召回调度：管理端 `/repurchase` 草稿生成卡片展示「沉默召回服务端定时扫描：每日 06:00（Asia/Shanghai）；阈值 = 个人周期（默认 60 天）× 1.5；同顾客 30 天内不重复生成；只建草稿任务，系统不发送消息」；平台参数「业务规则」Tab 出现「沉默召回调度」组（开关默认开启、默认复购周期 60 天、阈值倍率 1.5、低打扰冷却 30 天）。
-- 浏览器截图：`screenshots/m5-repurchase-dashboard.png`、`screenshots/m5-outreach-tasks.png`、`screenshots/m5-outreach-tasks-done.png`、`screenshots/m5-stock-interests.png`、`screenshots/m5-recall-scheduler.png`（已 gitignore）。
+  - 换季草稿定时调度（2026-12-21）：管理端 `/repurchase` 草稿生成卡片展示「换季草稿服务端定时扫描：每日 06:30（Asia/Shanghai）；每 180 天最多自动生成一份，按上海时区当前季节（如 2026秋冬）圈定历史购买顾客；只建草稿任务，系统不发送消息」；平台参数「业务规则」Tab 新增「换季草稿调度」组（开关默认开启、周期 180 天、默认品类/尺码、文案模板）；`repurchase.seasonSchedule` 返回 200 且配置默认值一致。
+- 浏览器截图：`screenshots/m5-repurchase-dashboard.png`、`screenshots/m5-outreach-tasks.png`、`screenshots/m5-outreach-tasks-done.png`、`screenshots/m5-stock-interests.png`、`screenshots/m5-recall-scheduler.png`、`screenshots/m5-season-scheduler.png`（已 gitignore）。
 
 **未做 / 待外部参数**：
 - 真实消息发送通道（企微/微信模板消息、短信等）：当前只生成草稿由员工本人复制到企微/微信手动发送并点确认；发送通道需主人确定通道类型与参数后接入，接入后仍须保持「人确认后发送」。
 - 企微好友关系与加微率：看板加微指标为占位 `{available:false}`；需企微 CorpID/Secret 与好友回调打通后补数，且只观察不考核。
 - 已购未加微清单：依赖企微好友数据，待真实加微链路可用后做。
-- 换季草稿触发：仍由管理端手动创建（`createSeasonCampaign`），无自动换季规则口径；后续可在调度器或规则引擎中定时调用同一 service，需主人明确季节/模板口径。
 - 真实支付回调与退换货/盘点/改价口径：看板基于现有订单状态与线下收款登记；退款/退货冲减营收与真实支付回调入账待后续口径确定。
 - 外部参数清单（与 M4 共用）：小程序 AppID/Secret、微信支付商户号及回调、企微 CorpID/Secret、员工端独立小程序 appId、真实消息发送通道参数。
 

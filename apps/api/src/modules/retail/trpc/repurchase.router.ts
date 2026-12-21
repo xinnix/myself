@@ -11,6 +11,7 @@ import {
 import {
   getOutreachTaskService,
   getRecallSchedulerService,
+  getSeasonSchedulerService,
   getRepurchaseDashboardService,
   getStockInterestService,
   permissionProcedure,
@@ -72,6 +73,11 @@ export const repurchaseRouter = router({
   /** 沉默召回定时调度配置（每日 06:00 Asia/Shanghai；阈值与低打扰冷却口径） */
   recallSchedule: permissionProcedure('repurchase', 'read').query(async () =>
     getRecallSchedulerService().recallConfig(),
+  ),
+
+  /** 换季草稿定时调度配置（每日 06:30 Asia/Shanghai；周期与默认筛选/文案口径） */
+  seasonSchedule: permissionProcedure('repurchase', 'read').query(async () =>
+    getSeasonSchedulerService().seasonConfig(),
   ),
 
   generateNewArrivalTasks: permissionProcedure('repurchase', 'manage')
