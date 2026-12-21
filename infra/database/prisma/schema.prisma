@@ -2986,6 +2986,7 @@ model RetailCampaign {
   messageTemplate String   @db.Text @map("message_template")
   targetCount     Int      @default(0) @map("target_count")
   createdById     String?  @map("created_by_id")
+  scheduleKey     String?  @unique @map("schedule_key") // 定时调度幂等键（SEASON:{季节}:{上海日期}），手动创建为空
   createdAt       DateTime @default(now()) @map("created_at")
 
   tasks RetailOutreachTask[]

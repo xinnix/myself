@@ -17,7 +17,7 @@ export const RECALL_DEFAULT_CYCLE_DAYS = 60;
 export const RECALL_DEFAULT_MULTIPLIER = 1.5;
 export const RECALL_DEFAULT_COOLDOWN_DAYS = 30;
 
-const DEFAULT_SEASON_TEMPLATE =
+export const DEFAULT_SEASON_TEMPLATE =
   '{{customerName}}，换季新品已到店，{{season}}新款有空来看看，需要帮您留码随时说。';
 
 export interface ListOutreachTaskParams {
@@ -245,12 +245,28 @@ export class OutreachTaskService {
     };
   }
 
-  /** 换季经营草稿：按季节/品类/尺码圈定历史购买顾客，只建任务不发送 */
-  async createSeasonCampaign(adminId: string | null, input: CreateSeasonCampaignInput) {
+  /**
+   * 换季经营草稿：按季节/品类/尺码圈定历史购买顾客，只建任务不发送。
+   * 定时调度传入 scheduleKey（幂等键）与 trigger='SCHEDULER'：同一 scheduleKey 只建一份草稿；
+   * 调度模式下无可归属顾客时不建空草稿（手动创建保持原行为）。
+   */
+  async createSeasonCampaign(
+    adminId: string | null,
+    input: CreateSeasonCampaignInput,
+    options?: { trigger?: 'MANUAL' | 'SCHEDULER'; scheduleKey?: string | null },
+  ) {
     const season = input.season?.trim() || null;
     const category = input.category?.trim() || null;
     const size = input.size?.trim() || null;
     const template = input.messageTemplate?.trim() || DEFAULT_SEASON_TEMPLATE;
+    const trigger = options?.trigger ?? 'MANUAL';
+    const scheduleKey = options?.scheduleKey?.trim() || null;
+    if (scheduleKey) {
+      const existing = await this.prisma.retailCampaign.findUnique({ where: { scheduleKey } });
+      if (existing) {
+        return { campaign: existing, created: 0, skippedNoAssignee: 0, skippedExisting: true };
+      }
+    }
 
     const itemFilter: Record<string, unknown> = {};
     if (season) itemFilter.product = { ...(itemFilter.product as object), season };
@@ -307,12 +323,22 @@ export class OutreachTaskService {
     const activeEmployees = await this.loadActiveEmployeeIds(
       [...candidates.values()].map((c) => c.assigneeId ?? ''),
     );
+    const allCandidates = [...candidates.values()];
+    const eligible = allCandidates.filter(
+      (c) => !!c.assigneeId && activeEmployees.has(c.assigneeId),
+    );
+    const skippedNoAssignee = allCandidates.length - eligible.length;
+    // 定时调度没有可归属顾客时不建空草稿，避免空草稿占掉一个调度周期
+    if (trigger === 'SCHEDULER' && eligible.length === 0) {
+      this.logger.log(
+        `换季草稿跳过: trigger=SCHEDULER season=${season ?? ''} scanned=${allCandidates.length} noAssignee=${skippedNoAssignee}`,
+      );
+      return { campaign: null, created: 0, skippedNoAssignee, skippedExisting: false };
+    }
     const employeeIds = [
-      ...new Set([...candidates.values()].map((c) => c.assigneeId).filter((v): v is string => !!v)),
+      ...new Set(eligible.map((c) => c.assigneeId).filter((v): v is string => !!v)),
     ];
-    const storeIds = [
-      ...new Set([...candidates.values()].map((c) => c.storeId).filter((v): v is string => !!v)),
-    ];
+    const storeIds = [...new Set(eligible.map((c) => c.storeId).filter((v): v is string => !!v))];
     const [employees, stores] = await Promise.all([
       employeeIds.length
         ? this.prisma.employee.findMany({
@@ -330,34 +356,42 @@ export class OutreachTaskService {
     const employeeName = new Map(employees.map((e) => [e.id, e.name]));
     const storeName = new Map(stores.map((s) => [s.id, s.name]));
 
-    const campaign = await this.prisma.retailCampaign.create({
-      data: {
-        name: input.name.trim(),
-        type: 'SEASON',
-        season,
-        category,
-        size,
-        messageTemplate: template,
-        createdById: adminId,
-      },
-      select: {
-        id: true,
-        name: true,
-        type: true,
-        season: true,
-        category: true,
-        size: true,
-        createdAt: true,
-      },
-    });
+    let campaign;
+    try {
+      campaign = await this.prisma.retailCampaign.create({
+        data: {
+          name: input.name.trim(),
+          type: 'SEASON',
+          season,
+          category,
+          size,
+          messageTemplate: template,
+          createdById: adminId,
+          scheduleKey,
+        },
+        select: {
+          id: true,
+          name: true,
+          type: true,
+          season: true,
+          category: true,
+          size: true,
+          scheduleKey: true,
+          createdAt: true,
+        },
+      });
+    } catch (err: any) {
+      if (err?.code === 'P2002' && scheduleKey) {
+        const existing = await this.prisma.retailCampaign.findUnique({ where: { scheduleKey } });
+        if (existing) {
+          return { campaign: existing, created: 0, skippedNoAssignee, skippedExisting: true };
+        }
+      }
+      throw err;
+    }
 
     let created = 0;
-    let skippedNoAssignee = 0;
-    for (const c of candidates.values()) {
-      if (!c.assigneeId || !activeEmployees.has(c.assigneeId)) {
-        skippedNoAssignee += 1;
-        continue;
-      }
+    for (const c of eligible) {
       const draftMessage = renderOutreachTemplate(template, {
         customerName: c.identity.customerName ?? '您',
         storeName: c.storeId ? (storeName.get(c.storeId) ?? '') : '',
@@ -379,6 +413,9 @@ export class OutreachTaskService {
               season,
               category,
               size,
+              generatedBy: adminId ?? null,
+              trigger,
+              scheduleKey,
             },
             userId: c.identity.userId,
             contactId: c.identity.contactId,
@@ -407,6 +444,7 @@ export class OutreachTaskService {
       campaign: { ...campaign, targetCount: created },
       created,
       skippedNoAssignee,
+      skippedExisting: false,
     };
   }
 
@@ -709,6 +747,15 @@ export class OutreachTaskService {
     return this.prisma.retailCampaign.findMany({
       orderBy: { createdAt: 'desc' },
       take: limit,
+    });
+  }
+
+  /** 最近一份定时调度生成的换季草稿（用于周期判断） */
+  async latestScheduledCampaign() {
+    return this.prisma.retailCampaign.findFirst({
+      where: { scheduleKey: { not: null } },
+      orderBy: { createdAt: 'desc' },
+      select: { id: true, season: true, scheduleKey: true, createdAt: true },
     });
   }
 }

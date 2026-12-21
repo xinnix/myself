@@ -22,6 +22,7 @@ import { TryOnService } from './modules/retail/services/try-on.service';
 import { StockInterestService } from './modules/retail/services/stock-interest.service';
 import { OutreachTaskService } from './modules/retail/services/outreach-task.service';
 import { RecallSchedulerService } from './modules/retail/services/recall-scheduler.service';
+import { SeasonSchedulerService } from './modules/retail/services/season-scheduler.service';
 import { RepurchaseDashboardService } from './modules/retail/services/repurchase-dashboard.service';
 import { ReturnOrderService } from './modules/retail/services/return-order.service';
 import { StocktakeService } from './modules/retail/services/stocktake.service';
@@ -54,6 +55,7 @@ import {
   setStockInterestService,
   setOutreachTaskService,
   setRecallSchedulerService,
+  setSeasonSchedulerService,
   setRepurchaseDashboardService,
   setReturnOrderService,
   setStocktakeService,
@@ -225,6 +227,7 @@ async function bootstrap() {
   setStockInterestService(app.get(StockInterestService));
   setOutreachTaskService(app.get(OutreachTaskService));
   setRecallSchedulerService(app.get(RecallSchedulerService));
+  setSeasonSchedulerService(app.get(SeasonSchedulerService));
   setRepurchaseDashboardService(app.get(RepurchaseDashboardService));
   setReturnOrderService(app.get(ReturnOrderService));
   setStocktakeService(app.get(StocktakeService));
