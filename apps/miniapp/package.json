@@ -38,6 +38,7 @@
     "@dcloudio/uni-ui": "^1.5.12",
     "@myself/shared": "workspace:*",
     "@vueuse/core": "^13.5.0",
+    "@vueuse/shared": "13.9.0",
     "uqrcodejs": "^4.0.7",
     "vue": "3.4.21",
     "vue-i18n": "^9.14.5",
