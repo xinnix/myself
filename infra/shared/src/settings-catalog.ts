@@ -133,6 +133,14 @@ export const SETTING_GROUPS: SettingGroupDef[] = [
         isSecret: true,
         help: '小程序后台「开发管理 → 开发设置」生成',
       },
+      {
+        key: 'SUBSCRIBE_TMPL_COUPON',
+        label: '订阅消息模板 ID：券到账提醒',
+        type: 'text',
+        isSecret: false,
+        optional: true,
+        help: '小程序订阅消息一次性模板（thing1=券名、time2=到期日期）的模板 ID；留空=订阅消息通道整链路静默跳过（通知只走 KF 卡片 + 进站弹窗）。小程序后台「功能 → 订阅消息」申请后填入即生效，零发版',
+      },
     ],
   },
   {
@@ -235,7 +243,7 @@ export const SETTING_GROUPS: SettingGroupDef[] = [
     kind: 'system',
     label: '企业微信（主应用）',
     description:
-      '主应用的收发凭据都在本组：Secret 用于发消息（活码、群发、JS-SDK/OAuth、员工同步、KF 转接通知），回调 Token/AESKey 用于收消息验签——同一个应用，收发分离。微信客服/侧边栏的 Secret 留空即自动共用主应用 Secret',
+      '主应用的收发凭据都在本组：Secret 用于发消息（活码、群发、JS-SDK/OAuth、员工同步、KF 转接通知），回调 Token/EncodingAESKey 用于统一回调 URL（/api/wecom/callback）的收消息验签（同时接收自建应用事件与微信客服 kf_msg_or_event）。微信客服的 Secret / 回调 Token / EncodingAESKey 及侧边栏 Secret 留空即自动复用主应用配置',
     guideLabel: '企业微信管理后台',
     guideUrl: 'https://work.weixin.qq.com',
     fields: [
@@ -265,7 +273,7 @@ export const SETTING_GROUPS: SettingGroupDef[] = [
         label: '回调 Token（收消息验签）',
         type: 'secret',
         isSecret: true,
-        help: '企微后台「应用详情 → 接收消息 → 设置 API 接收」页生成的 Token。配置后消息回调验签以本处为准；留空则沿用原有回调配置（存量部署无需重填）',
+        help: '企微后台「应用管理 → 自建应用 → 接收消息 → 设置API接收」页生成的 Token，填写统一回调 URL（/api/wecom/callback）并勾选「微信客服消息和事件」及所需客户联系事件；留空则沿用原有回调配置（存量部署无需重填）',
       },
       {
         key: 'WX_WORK_CALLBACK_AES_KEY',
@@ -297,7 +305,7 @@ export const SETTING_GROUPS: SettingGroupDef[] = [
     kind: 'system',
     label: '微信客服接入',
     description:
-      '微信客服的回调验签与入口配置；Secret 未配置时自动共用主应用 Secret（单自建应用部署无需填写）。回调 Token/AESKey 在企微后台独立生成，与上方应用的回调是两套，不能互填；一次配置，一般不再改动',
+      '微信客服接入与入口配置：请在企微后台「应用管理 → 微信客服 → API」中 ①「可调用接口的应用」勾选主自建应用、②「通过API管理微信客服账号 · 企业内部开发」将对应品牌客服账号绑定给该自建应用；回调在主自建应用「应用管理 → 自建应用 → 接收消息 → 设置API接收」填写统一回调 URL（/api/wecom/callback）并勾选「微信客服消息和事件」。本组 Secret 与回调 Token/EncodingAESKey 常规留空即可（自动复用主应用配置），仅旧独立版微信客服后台（kf.weixin.qq.com）需要单独填写',
     guideLabel: '微信客服官网',
     guideUrl: 'https://kf.weixin.qq.com',
     fields: [
@@ -306,21 +314,21 @@ export const SETTING_GROUPS: SettingGroupDef[] = [
         label: '客服应用 Secret',
         type: 'secret',
         isSecret: true,
-        help: '微信客服应用的 Secret。单自建应用部署留空即可——自动共用主应用 Secret；仅当企微后台把微信客服配为独立应用时才单独填写',
+        help: '微信客服应用的 Secret。单自建应用部署常规留空即可——自动复用主应用 Secret；仅当企微后台把微信客服配为独立应用时才单独填写',
       },
       {
         key: 'WX_WORK_KF_TOKEN',
         label: '客服回调 Token',
         type: 'secret',
         isSecret: true,
-        help: '微信客服的回调验签 Token（企微后台「微信客服 → API 接入」页生成；与上方主应用的回调 Token 是两套，不能互填）',
+        help: '常规留空即可——自动复用主应用回调 Token（统一回调 URL 为 /api/wecom/callback）。仅旧独立版微信客服后台（kf.weixin.qq.com）使用兼容端点 /api/wechat-kf/callback 时才单独填写',
       },
       {
         key: 'WX_WORK_KF_ENCODING_AES_KEY',
         label: '客服回调 EncodingAESKey',
         type: 'secret',
         isSecret: true,
-        help: '同上，微信客服应用的回调加密密钥',
+        help: '常规留空即可——自动复用主应用回调 EncodingAESKey；仅旧独立版微信客服后台单独配置回调时填写',
       },
       {
         key: 'WX_WORK_KF_OPEN_KFID',
@@ -655,6 +663,50 @@ export const SETTING_GROUPS: SettingGroupDef[] = [
         type: 'textarea',
         isSecret: false,
         help: '顾客发文件时回复的话术；留空用内置默认文案',
+        optional: true,
+      },
+      {
+        key: 'KF_MEDIA_UNDERSTAND_ENABLED',
+        label: '媒体理解总开关',
+        type: 'boolean',
+        defaultValue: 'false',
+        isSecret: false,
+        help: 'L2+L3：下载落盘 + 语音转写/图片描述总闸（默认关闭，真机验证后开启）。开启时落库媒体行置 PENDING 进入异步管线；关闭只影响新消息，回执 ACK 不受此开关影响',
+        optional: true,
+      },
+      {
+        key: 'KF_MEDIA_UNDERSTAND_TYPES',
+        label: '理解类型白名单',
+        type: 'text',
+        defaultValue: 'image,voice',
+        isSecret: false,
+        help: '逗号分隔：image/voice（video/file 二期前恒落盘停 DOWNLOADED 无推理）。白名单外的媒体类型仍落盘，仅 SKIPPED 跳过理解',
+        optional: true,
+      },
+      {
+        key: 'KF_MEDIA_FALLBACK_REPLY',
+        label: '理解失败引导话术',
+        type: 'textarea',
+        isSecret: false,
+        help: '纯媒体批全部理解失败/过期，或配额超限/白名单外时补发的引导话术；留空用内置默认文案',
+        optional: true,
+      },
+      {
+        key: 'KF_MEDIA_QUOTA_SESSION_DAILY',
+        label: '单会话理解配额（次/日）',
+        type: 'number',
+        defaultValue: '10',
+        isSecret: false,
+        help: '单会话单日理解次数上限，超限 SKIPPED（ACK 照发，补发一条引导话术防无限等待）',
+        optional: true,
+      },
+      {
+        key: 'KF_MEDIA_QUOTA_GLOBAL_DAILY',
+        label: '全局理解熔断（次/日）',
+        type: 'number',
+        defaultValue: '500',
+        isSecret: false,
+        help: '全局单日理解次数熔断（Redis INCR 近似计数），超限当日 SKIPPED。防失速封顶，非精确计费',
         optional: true,
       },
     ],
@@ -1374,11 +1426,14 @@ export const SETTING_KEY_ALIASES: Record<string, string> = {
  * 自身一旦配置即完全覆盖，不再回退。
  *
  * 场景：单自建应用部署——微信客服 API 与侧边栏 OAuth 共用主应用 Secret，
- * 「客服应用 Secret」「客户联系应用 Secret」留空即单源生效；
- * 企微后台将两能力配为独立应用时，单独填值即脱离回退。
+ * 微信客服回调 Token/EncodingAESKey 共用主应用回调凭据（统一回调 URL /api/wecom/callback）；
+ * 「客服应用 Secret / 回调 Token / EncodingAESKey」「客户联系应用 Secret」留空即单源生效，
+ * 仅当配为独立应用或旧独立版微信客服后台（kf.weixin.qq.com）时单独填值即脱离回退。
  */
 export const SETTING_KEY_FALLBACKS: Record<string, string> = {
   WX_WORK_KF_SECRET: 'WX_WORK_SECRET',
+  WX_WORK_KF_TOKEN: 'WX_WORK_CALLBACK_TOKEN',
+  WX_WORK_KF_ENCODING_AES_KEY: 'WX_WORK_CALLBACK_AES_KEY',
   WX_WORK_SIDEBAR_SECRET: 'WX_WORK_SECRET',
 };
 
@@ -1399,11 +1454,28 @@ export const DISPLAY_CALLBACK_TEMPLATES: {
   whereToFill: string;
 }[] = [
   {
+    key: 'wecom',
+    group: 'wecom',
+    label: '企微统一回调 URL（自建应用 + 微信客服共用）',
+    path: '/api/wecom/callback',
+    whereToFill:
+      '企业微信管理后台 → 应用管理 → 自建应用 → 接收消息 → 设置API接收（事件类型勾选「微信客服消息和事件」及所需客户联系事件）',
+  },
+  {
     key: 'kf',
     group: 'kf_access',
-    label: '微信客服回调 URL',
+    label: '微信客服统一回调 URL（推荐）',
+    path: '/api/wecom/callback',
+    whereToFill:
+      '企业微信管理后台 → 应用管理 → 自建应用 → 接收消息 → 设置API接收（勾选「微信客服消息和事件」；并到「应用管理 → 微信客服 → API」勾选授权该自建应用并绑定客服账号）',
+  },
+  {
+    key: 'kf_legacy',
+    group: 'kf_access',
+    label: '兼容回调 URL（仅旧独立版微信客服后台）',
     path: '/api/wechat-kf/callback',
-    whereToFill: '企业微信管理后台 → 微信客服 → API 接入 → 回调配置',
+    whereToFill:
+      '旧独立版微信客服后台（kf.weixin.qq.com）兼容保留；企业微信内接入请填上方 /api/wecom/callback',
   },
 ];
 

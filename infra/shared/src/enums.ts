@@ -92,6 +92,18 @@ export type MessageType = z.infer<typeof MessageTypeEnum>;
 export const MessageOriginEnum = z.enum(['CUSTOMER', 'SYSTEM', 'SERVICER']);
 export type MessageOrigin = z.infer<typeof MessageOriginEnum>;
 
+// 入站媒体理解状态（docs/dev/kf-media-handling-plan.md §5.1；仅媒体消息行有值）
+export const MessageMediaStatusEnum = z.enum([
+  'PENDING',
+  'DOWNLOADING',
+  'DOWNLOADED',
+  'UNDERSTOOD',
+  'FAILED',
+  'EXPIRED',
+  'SKIPPED',
+]);
+export type MessageMediaStatus = z.infer<typeof MessageMediaStatusEnum>;
+
 export const ConversationChannelEnum = z.enum(['WECHAT_KF', 'MINIAPP']);
 export type ConversationChannel = z.infer<typeof ConversationChannelEnum>;
 

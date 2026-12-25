@@ -2,9 +2,16 @@ import { Injectable, Logger } from '@nestjs/common';
 import { BaseService } from '../../../common/base.service';
 import { BusinessException } from '../../../core/exceptions';
 import { PrismaService } from '../../../prisma/prisma.service';
-import { CreateLiveCodePayload, LiveCodeStatus, UpdateLiveCodeInput } from '@myself/shared';
+import {
+  CreateLiveCodePayload,
+  LiveCodeStatus,
+  parseWelcomeCardConfig,
+  UpdateLiveCodeInput,
+  type WelcomeCardConfig,
+} from '@myself/shared';
 import { SettingsService } from '../../settings/settings.service';
 import { WecomApiService } from '../../wecom/services/wecom-api.service';
+import { WELCOME_DEFAULT_CARD_KEY } from '../../wecom/services/welcome-benefit.service';
 
 /** state 短码前缀 + 随机段长度（lc_ + 6 位 base36 = 9 字节，远小于企微 30 字节限制） */
 const STATE_PREFIX = 'lc_';
@@ -78,6 +85,7 @@ export class LiveCodeService extends BaseService<'liveCode'> {
   async createWithWecom(data: CreateLiveCodePayload, adminId?: string) {
     const state = data.state ?? (await this.generateState());
     const memberUserids = data.memberUserids ?? [];
+    if (data.welcomeCard) await this.assertWelcomeCardProduct(data.welcomeCard);
 
     if (!this.hasCredential()) {
       this.logger.warn('企微凭证未配置，活码仅落库（qrUrl 待生成）');
@@ -90,6 +98,7 @@ export class LiveCodeService extends BaseService<'liveCode'> {
           memberUserids,
           autoTags: data.autoTags ?? [],
           welcomeStrategyId: data.welcomeStrategyId ?? null,
+          welcomeCard: data.welcomeCard ?? null,
           status: 'ACTIVE',
           createdById: adminId,
           updatedById: adminId,
@@ -104,6 +113,7 @@ export class LiveCodeService extends BaseService<'liveCode'> {
       user: memberUserids,
       state,
       remark: data.name,
+      skipVerify: true, // 免验证添加：显式传参防复发，不依赖企微历史默认语义
     });
     try {
       const qrUrl = this.extractQrUrl(
@@ -118,6 +128,7 @@ export class LiveCodeService extends BaseService<'liveCode'> {
           memberUserids,
           autoTags: data.autoTags ?? [],
           welcomeStrategyId: data.welcomeStrategyId ?? null,
+          welcomeCard: data.welcomeCard ?? null,
           status: 'ACTIVE',
           createdById: adminId,
           updatedById: adminId,
@@ -140,6 +151,7 @@ export class LiveCodeService extends BaseService<'liveCode'> {
     if (!before) {
       throw new BusinessException({ message: '活码不存在', errorCode: 'LIVECODE_NOT_FOUND' });
     }
+    if (data.welcomeCard) await this.assertWelcomeCardProduct(data.welcomeCard);
 
     const membersChanged =
       data.memberUserids !== undefined &&
@@ -208,6 +220,7 @@ export class LiveCodeService extends BaseService<'liveCode'> {
       user: before.memberUserids,
       state: before.state,
       remark: before.name,
+      skipVerify: true, // 免验证添加：显式传参防复发，不依赖企微历史默认语义
     });
     try {
       const qrUrl = this.extractQrUrl(
@@ -254,6 +267,51 @@ export class LiveCodeService extends BaseService<'liveCode'> {
       }
     }
     return this.model.delete({ where: { id } });
+  }
+
+  // ─── 全局默认欢迎语（SystemSetting；活码列表「全局默认欢迎语」设置卡读写）───
+
+  /** 读全局默认卡型；未配置/坏值返回 null（沿用券策略现状口径） */
+  async getWelcomeDefault(): Promise<{ card: WelcomeCardConfig | null }> {
+    return { card: parseWelcomeCardConfig(this.settings.get(WELCOME_DEFAULT_CARD_KEY)) };
+  }
+
+  /** 保存全局默认卡型（null=清除该 key 回到沿用现状）；写入后热生效 */
+  async saveWelcomeDefault(input: { card: WelcomeCardConfig | null }): Promise<void> {
+    if (input.card) await this.assertWelcomeCardProduct(input.card);
+    if (input.card) {
+      await this.prisma.systemSetting.upsert({
+        where: { key: WELCOME_DEFAULT_CARD_KEY },
+        update: { value: JSON.stringify(input.card), group: 'channel' },
+        create: {
+          key: WELCOME_DEFAULT_CARD_KEY,
+          value: JSON.stringify(input.card),
+          isSecret: false,
+          group: 'channel',
+        },
+      });
+    } else {
+      await this.prisma.systemSetting.deleteMany({ where: { key: WELCOME_DEFAULT_CARD_KEY } });
+    }
+    await this.settings.reload();
+    this.logger.log(
+      `全局默认欢迎语已更新: card=${input.card ? JSON.stringify(input.card) : 'null'}`,
+    );
+  }
+
+  /** 保存时校验商品卡绑定的商品存在（发放时再校验在售，下架静默降级纯文本） */
+  private async assertWelcomeCardProduct(card: WelcomeCardConfig): Promise<void> {
+    if (card.kind !== 'PRODUCT' || !card.productId) return;
+    const product = await this.prisma.product.findUnique({
+      where: { id: card.productId },
+      select: { id: true },
+    });
+    if (!product) {
+      throw new BusinessException({
+        message: '欢迎商品卡绑定的商品不存在',
+        errorCode: 'LIVECODE_WELCOME_PRODUCT_NOT_FOUND',
+      });
+    }
   }
 
   /** 按归因统计添加人数（Contact.utmSource = 活码 state）并附到每行 */

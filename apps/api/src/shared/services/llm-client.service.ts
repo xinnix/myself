@@ -90,13 +90,22 @@ function classifyError(e: unknown, timedOut: boolean): { errorClass: string; err
  * input_audio.data 的 Data URI 前缀 mime（按容器格式）。qwen 系 ASR 的 data 字段只收
  * 音频 URL 或 Base64 Data URI（官方文档「URL or Base64 Data URI」；裸 base64 会被当
  * URL 解析报 400「The provided URL does not appear to be valid」，meiliclub 2026-12-09 实测）。
+ * amr：企微客服语音原生容器（8k AMR-NB）；mime 不敏感（audio/amr 与 octet-stream
+ * fallback 均实测 200，meiliclub 2026-12-11，qwen3-asr-flash 经 compatible-mode），靠 format 字段识别。
  */
 const AUDIO_MIME_BY_FORMAT: Record<string, string> = {
   mp3: 'audio/mpeg',
   wav: 'audio/wav',
   aac: 'audio/aac',
   m4a: 'audio/mp4',
+  amr: 'audio/amr',
 };
+
+/** 多模态消息内容段（视觉输入：图片 base64 Data URI + 文字指令；wire 层 JSON.stringify 直传透明） */
+export type LlmContentPart =
+  | { type: 'text'; text: string }
+  | { type: 'image_url'; image_url: { url: string } };
+export type LlmMessageContent = string | LlmContentPart[];
 
 export interface LlmChatParams {
   systemPrompt: string;
@@ -121,7 +130,7 @@ export type LlmThinkingParam = { type: 'enabled' | 'disabled' } | null;
 
 export interface LlmChatJsonParams {
   /** 完整消息数组（含 system 首条），由调用方组装（如 KF 的 buildChatMessages 产物）；content 支持视觉模型的多段数组 */
-  messages: Array<{ role: string; content: string | Array<Record<string, unknown>> }>;
+  messages: Array<{ role: string; content: LlmMessageContent }>;
   model?: string;
   temperature?: number;
   maxTokens?: number;
@@ -334,6 +343,40 @@ export class LlmClientService {
             { type: 'image_url', image_url: { url: params.imageDataUrl } },
           ],
         },
+      ],
+    });
+  }
+
+  /**
+   * 视觉单次调用（图片理解：systemPrompt + 多模态 userContent[图片 Data URI + 文字指令] → 文本）。
+   * 与 chat() 同为非流式 CHAT 埋点；不发 response_format（文本描述无需 JSON 契约，
+   * qwen-vl 系对 json_object 支持参差，避免 4xx 降级分支）。失败 throw 由调用方降级。
+   */
+  async chatVision(params: {
+    systemPrompt: string;
+    userContent: LlmMessageContent;
+    model?: string;
+    temperature?: number;
+    maxTokens?: number;
+    timeoutMs?: number;
+    apiUrl?: string;
+    apiKey?: string;
+    thinkingParam?: LlmThinkingParam;
+    trace?: LlmCallTrace;
+  }): Promise<string> {
+    return this.complete({
+      model: params.model,
+      temperature: params.temperature,
+      maxTokens: params.maxTokens,
+      timeoutMs: params.timeoutMs,
+      apiUrl: params.apiUrl,
+      apiKey: params.apiKey,
+      thinkingParam: params.thinkingParam,
+      trace: params.trace,
+      callType: 'CHAT',
+      messages: [
+        { role: 'system', content: params.systemPrompt },
+        { role: 'user', content: params.userContent },
       ],
     });
   }
@@ -831,7 +874,7 @@ export class LlmClientService {
 
   /** 所有非流式 /chat/completions 调用的单源：鉴权 / 超时 / 错误收敛 */
   private async complete(opts: {
-    messages: Array<{ role: string; content: string | Array<Record<string, unknown>> }>;
+    messages: Array<{ role: string; content: LlmMessageContent }>;
     model?: string;
     temperature?: number;
     maxTokens?: number;

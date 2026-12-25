@@ -10,8 +10,9 @@ import { MarketingRunService } from './services/marketing-run.service';
 /**
  * 营销策略引擎域（F13）：策略配置 + 事件监听引擎 + RULE/AI 决策 + 运行审计。
  * 依赖图红线：本模块禁止 import 任何消息发送通道（WecomModule/WechatKfModule 均不可达）
- * ——GRANT_POINTS 全自动（站内入账）、SUGGEST_COUPON 只产建议行，发券动作物理上
- * 位于 sidebar REST（销售人工确认），用架构而非约定守住「不自动发券」。
+ * ——GRANT_POINTS 全自动（站内入账 + 同事务建到账通知单 PointsNotice）、SUGGEST_COUPON
+ * 只产建议行，发券动作物理上位于 sidebar REST（销售人工确认），用架构而非约定守住
+ * 「不自动发券」；发放单站外通知在 coupon 模块（CouponGrantNotifyService），不进本模块。
  * 服务带 @Cron（建议过期清扫），必须单一 Module 声明（agent-trigger.module 同注释）。
  */
 @Module({

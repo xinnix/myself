@@ -66,6 +66,9 @@ export class SidebarProfileService {
         .catch(() => {});
       contact = { ...contact, nickname: external.userName };
     }
+    // 仅空写：externalcontact/get 的 phone（缺省 remark_phone）补 Contact.phone（手机号补桥，
+    // 手机号归并通道 mergeByPhone ① 的数据来源；已有值不覆盖，失败不阻断画像）
+    await this.oneidMerge.backfillContactPhone(contact.id, external?.phone).catch(() => {});
     let unionId = external?.unionId ?? contact.unionId ?? null;
     if (!unionId) {
       unionId = await this.oneidMerge.fetchKfUnionId(member.corpId, externalUserId);
@@ -104,11 +107,17 @@ export class SidebarProfileService {
     const recentMessages = [
       ...pastedRows.map((p) => ({
         role: 'note' as const,
+        type: 'TEXT',
         content: p.content,
         createdAt: p.createdAt,
       })),
       // 媒体行投影为占位/转写：裸 {"media_id"} JSON 不再直出侧边栏（RecentSession 纯文本渲染零改动）
-      ...kfMessages.map((m) => ({ ...m, content: describeKfMessage(m) })),
+      // 媒体行投影为占位/转写（P1 落 mediaText 后自动变实）：裸 JSON 不再直出侧边栏；
+      // type 随行投影供前端渲染媒体标识，媒体行文本截 60 字（RecentSession 摘要口径）
+      ...kfMessages.map((m) => ({
+        ...m,
+        content: m.type === 'TEXT' ? m.content : describeKfMessage(m).slice(0, 60),
+      })),
     ]
       .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())
       .slice(0, 10);
@@ -181,6 +190,7 @@ export class SidebarProfileService {
       stats,
       recentMessages: recentMessages.map((m) => ({
         role: m.role,
+        type: m.type,
         content: m.content,
         createdAt: m.createdAt,
       })),
@@ -195,7 +205,7 @@ export class SidebarProfileService {
     return [...map.values()].sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
   }
 
-  /** 企微客户详情补充（name/avatar/unionid）；未配置 secret 或 API 失败时降级 null 不阻断 */
+  /** 企微客户详情补充（name/avatar/unionid/phone）；未配置 secret 或 API 失败时降级 null 不阻断 */
   private async fetchExternalDetail(
     externalUserId: string,
     corpId: string,
@@ -204,6 +214,7 @@ export class SidebarProfileService {
     avatarUrl?: string | null;
     isFollow?: boolean;
     unionId?: string | null;
+    phone?: string | null;
   } | null> {
     const secret = this.settings.get('WX_WORK_SIDEBAR_SECRET') ?? '';
     if (!secret) return null;
@@ -218,6 +229,8 @@ export class SidebarProfileService {
         avatarUrl: info.avatar ?? null,
         isFollow: Array.isArray(data?.follow_user) && data.follow_user.length > 0,
         unionId: info.unionid ?? null,
+        // 手机号补桥：phone 缺省取 remark_phone（销售备注手机号）
+        phone: info.phone ?? info.remark_phone ?? null,
       };
     } catch (err: any) {
       this.logger.warn(`客户详情软校验失败（降级返回自有画像）: ${externalUserId}`, err.message);

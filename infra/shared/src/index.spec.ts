@@ -30,6 +30,8 @@ import {
   parseContentStyleTextConfig,
   parseContentStyleSnapshot,
   parseXhsVisualTheme,
+  WelcomeCardConfigSchema,
+  parseWelcomeCardConfig,
 } from './index';
 
 const CreateStyleTemplateSafe = (v: unknown) => CreateContentStyleTemplateSchema.safeParse(v);
@@ -209,6 +211,49 @@ describe('LiveCode Schemas', () => {
     it('normalizes string autoTags and accepts partial update', () => {
       const result = UpdateLiveCodeSchema.parse({ name: '新名称', autoTags: ['VIP'] });
       expect(result).toEqual({ name: '新名称', autoTags: [{ name: 'VIP' }] });
+    });
+  });
+
+  describe('WelcomeCardConfigSchema / parseWelcomeCardConfig', () => {
+    it('三种卡型均合法（NONE/COUPON/PRODUCT）', () => {
+      expect(WelcomeCardConfigSchema.safeParse({ kind: 'NONE' }).success).toBe(true);
+      expect(WelcomeCardConfigSchema.safeParse({ kind: 'COUPON' }).success).toBe(true);
+      expect(WelcomeCardConfigSchema.safeParse({ kind: 'PRODUCT', productId: 'p1' }).success).toBe(
+        true,
+      );
+    });
+
+    it('PRODUCT 缺 productId 拒绝；未知卡型拒绝', () => {
+      expect(WelcomeCardConfigSchema.safeParse({ kind: 'PRODUCT' }).success).toBe(false);
+      expect(WelcomeCardConfigSchema.safeParse({ kind: 'SKIN' }).success).toBe(false);
+    });
+
+    it('title 超过 64 字符拒绝', () => {
+      expect(
+        WelcomeCardConfigSchema.safeParse({ kind: 'NONE', title: 'x'.repeat(65) }).success,
+      ).toBe(false);
+      expect(WelcomeCardConfigSchema.safeParse({ kind: 'NONE', title: '好礼' }).success).toBe(true);
+    });
+
+    it('parseWelcomeCardConfig：JSON 串解析 / JSON 列值直传 / null 与坏值一律 null', () => {
+      expect(parseWelcomeCardConfig('{"kind":"COUPON"}')).toEqual({ kind: 'COUPON' });
+      expect(parseWelcomeCardConfig({ kind: 'PRODUCT', productId: 'p1' })).toEqual({
+        kind: 'PRODUCT',
+        productId: 'p1',
+      });
+      expect(parseWelcomeCardConfig(null)).toBeNull();
+      expect(parseWelcomeCardConfig('')).toBeNull();
+      expect(parseWelcomeCardConfig('not-json')).toBeNull();
+      // 坏值（未知卡型）按未配置处理，不抛错
+      expect(parseWelcomeCardConfig({ kind: 'WAT' })).toBeNull();
+    });
+
+    it('welcomeCard 字段进 Create/Update Schema（nullable）', () => {
+      expect(
+        CreateLiveCodeSchema.parse({ name: '618 包裹卡', welcomeCard: { kind: 'NONE' } })
+          .welcomeCard,
+      ).toEqual({ kind: 'NONE' });
+      expect(UpdateLiveCodeSchema.parse({ welcomeCard: null }).welcomeCard).toBeNull();
     });
   });
 });

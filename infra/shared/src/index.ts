@@ -508,6 +508,7 @@ export const CreateProductSchema = z.object({
   features: z.array(z.string()).optional().default([]),
   trialDays: z.number().int().min(0).optional(),
   status: ProductStatusSchema.optional().default('DRAFT'),
+  marketingOnly: z.boolean().optional(), // 营销辅助品：true=顾客侧浏览入口不展示，仅营销动作直达与员工侧可见
   sort: z.number().int().optional().default(0),
 });
 
@@ -528,6 +529,7 @@ export const UpdateProductSchema = z.object({
   features: z.array(z.string()).optional(),
   trialDays: z.number().int().min(0).nullable().optional(),
   status: ProductStatusSchema.optional(),
+  marketingOnly: z.boolean().optional(),
   sort: z.number().int().optional(),
 });
 
@@ -2115,6 +2117,59 @@ export type ExternalOrderImportReport = z.infer<typeof ExternalOrderImportReport
 
 export const LiveCodeStatusSchema = z.enum(['ACTIVE', 'DISABLED']);
 
+// ============================================
+// 欢迎语卡型（LiveCode.welcomeCard / SystemSetting WELCOME_DEFAULT_CARD 共用契约）
+// ============================================
+
+/** 加好友欢迎语小程序卡型（单卡 v1；NONE=纯文本） */
+export const WelcomeCardKindSchema = z.enum(['NONE', 'COUPON', 'PRODUCT']);
+export type WelcomeCardKind = z.infer<typeof WelcomeCardKindSchema>;
+
+/** 卡型展示元数据（admin 列表/表单共用；键宽松：DB JSON 可能含旧值） */
+export const WELCOME_CARD_KIND_META: Record<string, { label: string }> = {
+  NONE: { label: '纯文本' },
+  COUPON: { label: '券卡' },
+  PRODUCT: { label: '商品卡' },
+};
+
+/**
+ * 欢迎语卡配置：
+ * - kind=PRODUCT 必带 productId（保存时校验存在，发放时校验在售，下架降级纯文本）
+ * - title 可选自定义卡片标题；缺省：COUPON=「新客专享好礼：商品名」/ PRODUCT=商品名
+ * - 未配置（活码 welcomeCard=null、全局 setting 缺失）= 沿用现状：绑了券策略 → 券卡，无 → 无卡；
+ *   显式配置（含 NONE）才覆盖
+ */
+export const WelcomeCardConfigSchema = z
+  .object({
+    kind: WelcomeCardKindSchema,
+    productId: z.string().optional(),
+    title: z.string().max(64, '卡片标题 ≤64 字符').optional(),
+  })
+  .superRefine((v, ctx) => {
+    if (v.kind === 'PRODUCT' && !v.productId) {
+      ctx.addIssue({ code: 'custom', path: ['productId'], message: '商品卡必须选择商品' });
+    }
+  });
+export type WelcomeCardConfig = z.infer<typeof WelcomeCardConfigSchema>;
+
+/**
+ * 宽松解析欢迎语卡配置：活码 welcomeCard（JSON 列值）或 SystemSetting 串（JSON 字符串）→ 配置。
+ * 未设置 / 坏 JSON / 校验不过一律返回 null（未配置口径：沿用券策略现状），不抛错。
+ */
+export function parseWelcomeCardConfig(raw: unknown): WelcomeCardConfig | null {
+  if (raw == null || raw === '') return null;
+  let value = raw;
+  if (typeof value === 'string') {
+    try {
+      value = JSON.parse(value);
+    } catch {
+      return null;
+    }
+  }
+  const result = WelcomeCardConfigSchema.safeParse(value);
+  return result.success ? result.data : null;
+}
+
 /** 自动标签归一：兼容 string[]（Select mode="tags" 原始值）与 [{name, tagId?}] 两种入参 */
 const AutoTagsSchema = z.preprocess(
   (v) =>
@@ -2133,6 +2188,8 @@ export const CreateLiveCodeSchema = z.object({
   autoTags: AutoTagsSchema.optional().default([]),
   // 欢迎福利：新客扫码添加后自动发放的兑换卡模板 id；null = 无福利
   welcomeStrategyId: z.string().nullable().optional(),
+  // 欢迎语卡型：null = 未配置（沿用现状：绑了券策略发券卡，否则纯文本）；显式配置（含 NONE）覆盖
+  welcomeCard: WelcomeCardConfigSchema.nullable().optional(),
 });
 
 export const UpdateLiveCodeSchema = z.object({
@@ -2143,6 +2200,7 @@ export const UpdateLiveCodeSchema = z.object({
   memberUserids: z.array(z.string()).optional(),
   autoTags: AutoTagsSchema.optional(),
   welcomeStrategyId: z.string().nullable().optional(),
+  welcomeCard: WelcomeCardConfigSchema.nullable().optional(),
 });
 
 // ============================================
@@ -2585,6 +2643,7 @@ export const AgentProfileSceneKeySchema = z.enum([
   'marketing_decision', // 营销策略 AI 决策（F13 事件触发：判断该主体此刻是否值得发放，fail-closed 只产建议不触达）
   'knowledge_extract', // 知识文档提炼（F5.1 管理端消费：上传文档分段后逐段提炼 ENTITY/POLICY/RECO 条目，confidence 定 ACTIVE/DRAFT）
   'article_digest', // 文章 AI 总结（顾客首开详情懒生成三要点+takeaway，articles.aiSummary 缓存）
+  'kf_media_vision', // KF 入站图片理解（媒体管线 L3：VLM 定向描述，docs/dev/kf-media-handling-plan.md §5.5）
 ]);
 
 /**
@@ -2612,6 +2671,7 @@ export const LlmSceneKeyLabels: Record<AgentProfileSceneKey | 'knowledge_embeddi
   marketing_decision: '营销策略 AI 决策',
   knowledge_extract: '知识文档提炼',
   article_digest: '文章AI总结',
+  kf_media_vision: '客服图片理解（微信客服）',
   knowledge_embedding: '知识库向量化',
 };
 
@@ -3675,3 +3735,41 @@ export type {
   RuleEventVars,
   UpdateCopilotTaskRuleInput,
 } from './copilot-task-rules.js';
+
+// ============================================
+// 券发放反馈（CouponGrant / PointsNotice）—— 发放四段式：发放 → 触达 → 领取 → 到账
+// ============================================
+export {
+  CouponGrantSourceChannelSchema,
+  CouponGrantTouchStatusSchema,
+  CouponGrantClaimStatusSchema,
+  CouponGrantSummarySchema,
+  CouponGrantPendingOutputSchema,
+  CouponGrantClaimInputSchema,
+  CouponGrantClaimOutputSchema,
+  CouponGrantDisplayedInputSchema,
+  CouponGrantAdminRowSchema,
+  CouponGrantBatchInputSchema,
+  CouponGrantBatchResultSchema,
+  CouponGrantBatchOutputSchema,
+  PointsNoticeItemSchema,
+  PointsNoticePendingOutputSchema,
+  PointsNoticeDisplayedInputSchema,
+} from './store-coupon.js';
+export type {
+  CouponGrantSourceChannel,
+  CouponGrantTouchStatus,
+  CouponGrantClaimStatus,
+  CouponGrantSummary,
+  CouponGrantPendingOutput,
+  CouponGrantClaimInput,
+  CouponGrantClaimOutput,
+  CouponGrantDisplayedInput,
+  CouponGrantAdminRow,
+  CouponGrantBatchInput,
+  CouponGrantBatchResult,
+  CouponGrantBatchOutput,
+  PointsNoticeItem,
+  PointsNoticePendingOutput,
+  PointsNoticeDisplayedInput,
+} from './store-coupon.js';

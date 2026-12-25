@@ -1,13 +1,16 @@
 import { Module } from '@nestjs/common';
 import { ProductModule } from '../product/module';
 import { PaymentModule } from '../payment/module';
+import { CouponModule } from '../coupon/module';
+import { PointsModule } from '../points/module';
 import { MallService } from './services/mall.service';
 import { CouponService } from './services/coupon.service';
 import { CartService } from './services/cart.service';
 import { MallController } from './rest/mall.controller';
 
 @Module({
-  imports: [ProductModule, PaymentModule],
+  // CouponModule：发放触达单服务（券发放反馈闭环）；PointsModule：积分到账通知单服务
+  imports: [ProductModule, PaymentModule, CouponModule, PointsModule],
   controllers: [MallController],
   providers: [MallService, CouponService, CartService],
 })

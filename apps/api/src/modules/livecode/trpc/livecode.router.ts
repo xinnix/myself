@@ -1,5 +1,10 @@
 import { z } from 'zod';
-import { CreateLiveCodeSchema, LiveCodeStatusSchema, UpdateLiveCodeSchema } from '@myself/shared';
+import {
+  CreateLiveCodeSchema,
+  LiveCodeStatusSchema,
+  UpdateLiveCodeSchema,
+  WelcomeCardConfigSchema,
+} from '@myself/shared';
 import { router, permissionProcedure } from '../../../trpc/trpc';
 import { getLiveCodeService } from '../../../trpc/trpc';
 
@@ -99,5 +104,18 @@ export const liveCodeRouter = router({
     .input(z.object({ id: z.string(), status: LiveCodeStatusSchema }))
     .mutation(async ({ ctx, input }) => {
       return getLiveCodeService().setStatus(input.id, input.status, ctx.user?.id);
+    }),
+
+  // ─── 全局默认欢迎语（直加无活码归因时的卡型兜底；活码列表同页设置卡）───
+
+  getWelcomeDefault: permissionProcedure('livecode', 'read').query(() =>
+    getLiveCodeService().getWelcomeDefault(),
+  ),
+
+  saveWelcomeDefault: permissionProcedure('livecode', 'update')
+    .input(z.object({ card: WelcomeCardConfigSchema.nullable() }))
+    .mutation(async ({ input }) => {
+      await getLiveCodeService().saveWelcomeDefault({ card: input.card ?? null });
+      return { success: true as const };
     }),
 });

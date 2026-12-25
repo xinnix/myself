@@ -1,4 +1,4 @@
-import { Module, Provider } from '@nestjs/common';
+import { Module, Provider, forwardRef } from '@nestjs/common';
 import { WecomModule } from '../wecom/module';
 import { ProductModule } from '../product/module';
 import { KnowledgeModule } from '../knowledge/module';
@@ -36,6 +36,10 @@ import { createKfOrderTools } from './services/kf-order.tools';
 import { KF_TOOL_REGISTRY } from './kf-tokens';
 import { KfController } from './rest/kf.controller';
 import { CustomerServiceController } from './rest/customer-service.controller';
+import { AsrConfigService } from '../../shared/services/asr-config.service';
+import { FileStorageService } from '../../shared/services/file-storage.service';
+import { KfMediaAssetService } from './services/kf-media-asset.service';
+import { KfMediaUnderstandService } from './services/kf-media-understand.service';
 
 /**
  * 会话引擎（S2 通道内核）KF 侧装配：与 WechatKfService spec 直构的默认路径
@@ -72,7 +76,7 @@ const KF_TOOLS_SETUP: Provider = {
 
 @Module({
   imports: [
-    WecomModule,
+    forwardRef(() => WecomModule),
     ProductModule,
     KnowledgeModule,
     StyleTrainingModule,
@@ -97,6 +101,12 @@ const KF_TOOLS_SETUP: Provider = {
     // KfComplianceService 由 ConversationModule 提供并 export（S2 平移，避免双实例）
     CONVERSATION_ENGINE_PROVIDER,
     AgentResolverService,
+    AsrConfigService,
+    // FileStorageService 上游 upload 模块只 provide 不 export，按 skin/campaign 先例自行 re-provide
+    // （P1 媒体资产化落盘依赖，装配缺口即 api 进程启动抛 UnknownDependenciesException）
+    FileStorageService,
+    KfMediaAssetService,
+    KfMediaUnderstandService,
 
     IndustryContextService,
     LlmClientService,

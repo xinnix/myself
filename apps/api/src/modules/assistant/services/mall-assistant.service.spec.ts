@@ -130,6 +130,34 @@ function makeDeps(opts: Record<string, any> = {}) {
   const llm: any = {
     transcribeAudio: vi.fn().mockResolvedValue('这个面霜适合敏感肌'),
   };
+  // AsrConfigService mock：共享解析链最小形状（绑定接入 → 历史 ASR_* → null），供 asrAvailable/语音用例区分配置形态
+  const asrConfig: any = {
+    resolve: vi.fn(async () => {
+      const boundId = (settings.get('ASR_LLM_CONFIG_ID') as string | undefined)?.trim();
+      if (boundId) {
+        const cfg = await prisma.llmConfig.findUnique({ where: { id: boundId } });
+        if (cfg?.enabled && cfg.apiUrl && cfg.apiKey) {
+          return {
+            apiUrl: cfg.apiUrl,
+            apiKey: cfg.apiKey,
+            model:
+              (settings.get('ASR_MODEL') as string | undefined)?.trim() ||
+              cfg.model ||
+              'qwen3-asr-flash',
+            llmConfigId: cfg.id,
+          };
+        }
+      }
+      const apiUrl = (settings.get('ASR_API_URL') as string | undefined)?.trim();
+      const apiKey = (settings.get('ASR_API_KEY') as string | undefined)?.trim();
+      if (!apiUrl || !apiKey) return null;
+      return {
+        apiUrl,
+        apiKey,
+        model: (settings.get('ASR_MODEL') as string | undefined)?.trim() || 'qwen3-asr-flash',
+      };
+    }),
+  };
   const service = new MallAssistantService(
     prisma,
     settings,
@@ -140,6 +168,7 @@ function makeDeps(opts: Record<string, any> = {}) {
     agent,
     { buildMemorySection: async () => undefined } as any,
     llm,
+    asrConfig,
   );
   return {
     service,
@@ -151,6 +180,7 @@ function makeDeps(opts: Record<string, any> = {}) {
     agent,
     contextProvider,
     llm,
+    asrConfig,
   };
 }
 

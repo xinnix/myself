@@ -124,6 +124,16 @@ export const MessageOriginOptions = [
   { label: 'SERVICER', value: 'SERVICER' },
 ] as const;
 
+export const MessageMediaStatusOptions = [
+  { label: '待处理', value: 'PENDING' },
+  { label: 'DOWNLOADING', value: 'DOWNLOADING' },
+  { label: 'DOWNLOADED', value: 'DOWNLOADED' },
+  { label: 'UNDERSTOOD', value: 'UNDERSTOOD' },
+  { label: '失败', value: 'FAILED' },
+  { label: 'EXPIRED', value: 'EXPIRED' },
+  { label: 'SKIPPED', value: 'SKIPPED' },
+] as const;
+
 export const ConversationChannelOptions = [
   { label: 'WECHAT_KF', value: 'WECHAT_KF' },
   { label: 'MINIAPP', value: 'MINIAPP' },
