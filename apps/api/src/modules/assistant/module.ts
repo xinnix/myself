@@ -8,6 +8,7 @@ import { PrismaService } from '../../prisma/prisma.service';
 import { AgentResolverService } from '../../shared/services/agent-resolver.service';
 import { IndustryContextService } from '../../shared/services/industry-context.service';
 import { LlmClientService } from '../../shared/services/llm-client.service';
+import { AsrConfigService } from '../../shared/services/asr-config.service';
 import { ToolRegistryService } from '../agent-runtime/services/tool-registry.service';
 import { MALL_TOOL_REGISTRY } from './assistant.tokens';
 import { createSelfServiceReadTools } from '../conversation/tools/self-service-read.tools';
@@ -42,6 +43,7 @@ const MALL_TOOLS_SETUP: Provider = {
     ProductContextProvider,
     MallAssistantService,
     AgentResolverService,
+    AsrConfigService,
 
     IndustryContextService,
     LlmClientService,

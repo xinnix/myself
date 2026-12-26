@@ -6,6 +6,8 @@ import { useInvalidate, useList } from '@refinedev/core';
 import { StandardListPage } from '../../../shared/components/StandardListPage';
 import { getTrpcClient } from '../../../shared/trpc/trpcClient';
 import { LiveCodeForm } from './components/LiveCodeForm';
+import { WelcomeDefaultCardSetting } from './components/WelcomeDefaultCardSetting';
+import { WelcomeCardKindCell } from './components/WelcomeCardKindCell';
 
 interface LiveCodeRecord {
   id: string;
@@ -16,6 +18,11 @@ interface LiveCodeRecord {
   memberUserids: string[];
   autoTags: { name: string; tagId?: string }[];
   welcomeStrategyId?: string | null;
+  welcomeCard?: {
+    kind: string;
+    productId?: string | null;
+    title?: string | null;
+  } | null;
   welcomeStrategy?: {
     name: string;
     action: string;
@@ -100,29 +107,14 @@ export function LiveCodeListPage() {
         ),
     },
     {
-      title: '欢迎福利',
-      dataIndex: 'welcomeStrategy',
-      key: 'welcomeStrategy',
+      title: '欢迎卡型',
+      dataIndex: 'welcomeCard',
+      key: 'welcomeCard',
       width: 150,
       ellipsis: true,
-      render: (
-        strategy:
-          | {
-              name: string;
-              couponTemplate?: { name: string; product?: { name: string } } | null;
-            }
-          | null
-          | undefined,
-      ) =>
-        strategy ? (
-          <Tag color="gold" title={strategy.name}>
-            {strategy.couponTemplate?.product?.name ??
-              strategy.couponTemplate?.name ??
-              strategy.name}
-          </Tag>
-        ) : (
-          '-'
-        ),
+      render: (card, record) => (
+        <WelcomeCardKindCell card={card} strategy={record.welcomeStrategy} />
+      ),
     },
     {
       title: '添加人数',
@@ -158,6 +150,7 @@ export function LiveCodeListPage() {
 
   return (
     <>
+      <WelcomeDefaultCardSetting />
       <StandardListPage<LiveCodeRecord>
         resource="liveCode"
         title="企微活码"

@@ -21,3 +21,29 @@ export const CouponStatusTag = ({ status }: { status: string }) => {
   const cfg = COUPON_STATUS[status] ?? { color: 'default', label: status };
   return <Tag color={cfg.color}>{cfg.label}</Tag>;
 };
+
+const CLAIM_STATUS: Record<string, { color: string; label: string }> = {
+  PENDING: { color: 'orange', label: '待领取' },
+  CLAIMED: { color: 'green', label: '已领取' },
+  EXPIRED: { color: 'default', label: '已过期' },
+};
+
+/** 领取状态（发放单链路派生列；存量无发放单的在账券不渲染本组件） */
+export const CouponClaimStatusTag = ({ status }: { status: string }) => {
+  const cfg = CLAIM_STATUS[status] ?? { color: 'default', label: status };
+  return <Tag color={cfg.color}>{cfg.label}</Tag>;
+};
+
+const TOUCH_STATUS: Record<string, { color: string; label: string }> = {
+  PENDING: { color: 'orange', label: '待触达' },
+  POPPED: { color: 'cyan', label: '已弹窗' },
+  NOTIFIED: { color: 'blue', label: '已通知' },
+  SKIPPED: { color: 'default', label: '跳过' },
+  CLAIMED: { color: 'green', label: '已领取' },
+};
+
+/** 触达状态（发放单链路派生列；存量无发放单的在账券不渲染本组件） */
+export const CouponTouchStatusTag = ({ status }: { status: string }) => {
+  const cfg = TOUCH_STATUS[status] ?? { color: 'default', label: status };
+  return <Tag color={cfg.color}>{cfg.label}</Tag>;
+};

@@ -82,6 +82,7 @@ import {
   setCustomerProfileService,
   setContactMemoryService,
   setPreferenceQuestionsService,
+  setCouponGrantService,
   setStyleTrainingService,
   setAdvisorAssignService,
   setAppInstance,
@@ -91,6 +92,7 @@ import { EmployeeService } from './modules/employee/services/employee.service';
 import { AdvisorAssignService } from './modules/employee/services/advisor-assign.service';
 import { ContactMemoryService } from './modules/contact-memory/services/contact-memory.service';
 import { PreferenceQuestionsService } from './modules/service-desk/services/preference-questions.service';
+import { CouponGrantService } from './modules/coupon/services/coupon-grant.service';
 import { LiveCodeService } from './modules/livecode/services/livecode.service';
 import { MomentDraftService } from './modules/moment/services/moment-draft.service';
 import { MomentLlmService } from './modules/moment/services/moment-llm.service';
@@ -257,6 +259,7 @@ async function bootstrap() {
   setCustomerProfileService(app.get(CustomerProfileService));
   setContactMemoryService(app.get(ContactMemoryService));
   setPreferenceQuestionsService(app.get(PreferenceQuestionsService));
+  setCouponGrantService(app.get(CouponGrantService));
   setStyleTrainingService(app.get(StyleTrainingService));
 
   setAppInstance(app);

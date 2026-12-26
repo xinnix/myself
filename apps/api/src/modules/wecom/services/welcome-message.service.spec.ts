@@ -327,16 +327,14 @@ describe('WelcomeMessageService', () => {
     });
   });
 
-  it('活码绑券新客 → 福利发放 + 欢迎语带小程序卡片 + 文案注入福利行', async () => {
+  it('活码绑券新客 → 福利发放 + 欢迎语带小程序卡片 + 文案注入福利行（券卡话术）', async () => {
     const deps = buildDeps({
       benefit: {
-        couponId: 'cpn1',
-        couponToken: 'tok123',
-        templateName: '焕新礼遇',
+        kind: 'COUPON',
         productName: '润透保湿套组',
         card: {
           appid: 'wx123',
-          title: '包裹专享好礼：润透保湿套组',
+          title: '新客专享好礼：润透保湿套组',
           picMediaId: 'MEDIA',
           page: 'pages/coupon/redeem.html?token=tok123',
         },
@@ -353,6 +351,7 @@ describe('WelcomeMessageService', () => {
     );
     const chatArgs = deps.llmClient.chat.mock.calls[0][0];
     expect(chatArgs.userContent).toContain('润透保湿套组');
+    expect(chatArgs.userContent).toContain('已发放专属福利');
     expect(deps.wecomApi.sendWelcomeMsg).toHaveBeenCalledWith(
       'tk',
       expect.objectContaining({
@@ -365,7 +364,7 @@ describe('WelcomeMessageService', () => {
     );
   });
 
-  it('老客（userId 已归并）→ 福利发放收到 isKnown=true（仅新客发放）', async () => {
+  it('老客（userId 已归并）→ 福利发放收到 isKnown=true（券仅新客发放）', async () => {
     const deps = buildDeps({
       contact: {
         id: 'c1',
@@ -384,5 +383,85 @@ describe('WelcomeMessageService', () => {
     expect(deps.benefitService.issueForContact).toHaveBeenCalledWith(
       expect.objectContaining({ isKnown: true }),
     );
+  });
+
+  it('商品卡 → LLM 指令按卡型分档（提及商品 + 引导看卡片，不提福利）', async () => {
+    const deps = buildDeps({
+      benefit: {
+        kind: 'PRODUCT',
+        productName: '焕能精华',
+        card: {
+          appid: 'wx123',
+          title: '焕能精华',
+          picMediaId: 'MEDIA',
+          page: 'pages/product/detail.html?slug=huanneng',
+        },
+      },
+    });
+    await createService(deps).sendWelcome({
+      corpId: 'corp',
+      externalUserId: 'wmX',
+      welcomeCode: 'WC1',
+    });
+    const chatArgs = deps.llmClient.chat.mock.calls[0][0];
+    expect(chatArgs.userContent).toContain('已附商品卡片：「焕能精华」');
+    expect(chatArgs.userContent).not.toContain('已发放专属福利');
+    expect(deps.wecomApi.sendWelcomeMsg).toHaveBeenCalledWith(
+      'tk',
+      expect.objectContaining({
+        miniprogram: expect.objectContaining({ page: expect.stringContaining('slug=huanneng') }),
+      }),
+    );
+  });
+
+  it('商品卡 + LLM 失败 → 兜底模板追加商品卡引导句', async () => {
+    const deps = buildDeps({
+      chat: vi.fn().mockRejectedValue(new Error('timeout')),
+      benefit: {
+        kind: 'PRODUCT',
+        productName: '焕能精华',
+        card: {
+          appid: 'wx123',
+          title: '焕能精华',
+          picMediaId: 'MEDIA',
+          page: 'pages/product/detail.html?slug=huanneng',
+        },
+      },
+    });
+    await createService(deps).sendWelcome({
+      corpId: 'corp',
+      externalUserId: 'wmX',
+      welcomeCode: 'WC1',
+    });
+    const content = deps.wecomApi.sendWelcomeMsg.mock.calls[0][1].content;
+    expect(content).toContain('来自 618 包裹卡');
+    expect(content).toContain('点击下方卡片看看这件焕能精华～');
+  });
+
+  it('无卡（NONE）→ LLM 指令不引导卡片，兜底无追加句（存量口径）', async () => {
+    const deps = buildDeps({
+      chat: vi.fn().mockRejectedValue(new Error('timeout')),
+      benefit: { kind: 'NONE', card: null },
+    });
+    await createService(deps).sendWelcome({
+      corpId: 'corp',
+      externalUserId: 'wmX',
+      welcomeCode: 'WC1',
+    });
+    const chatArgs = deps.llmClient.chat.mock.calls[0][0];
+    expect(chatArgs.userContent).toContain('未附带卡片或福利');
+    const content = deps.wecomApi.sendWelcomeMsg.mock.calls[0][1].content;
+    expect(content).not.toContain('点击下方卡片');
+  });
+
+  it('卡型 NONE 但有卡片不可发 → sendWelcomeMsg 不带 miniprogram', async () => {
+    const deps = buildDeps({ benefit: { kind: 'NONE', card: null } });
+    await createService(deps).sendWelcome({
+      corpId: 'corp',
+      externalUserId: 'wmX',
+      welcomeCode: 'WC1',
+    });
+    const body = deps.wecomApi.sendWelcomeMsg.mock.calls[0][1];
+    expect(body.miniprogram).toBeUndefined();
   });
 });

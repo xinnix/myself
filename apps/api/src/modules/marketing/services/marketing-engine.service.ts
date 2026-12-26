@@ -55,7 +55,12 @@ export class MarketingEngineService {
 
   private async processStrategy(strategy: MarketingStrategy, event: Event): Promise<void> {
     // 1. 主体解析（Event 身份列现成；USER 靠 userId / CONTACT 靠 contactId，不可交叉）
-    const subjectId = strategy.subjectType === 'USER' ? event.userId : event.contactId;
+    //    CONTACT 兜底桥：小程序侧事件（如 behavior.*）只带 userId 无 contactId，
+    //    按 OneID 归并反查 Contact 补解析——仅兜底不覆盖事件已解析的 contactId（OneID 1:1）
+    let subjectId = strategy.subjectType === 'USER' ? event.userId : event.contactId;
+    if (!subjectId && strategy.subjectType === 'CONTACT') {
+      subjectId = await this.resolveContactByUserId(event.userId);
+    }
     if (!subjectId) {
       this.logger.debug(
         `策略 ${strategy.id}(${strategy.name}) 事件 ${event.type} 缺${strategy.subjectType === 'USER' ? 'userId' : 'contactId'}，跳过`,
@@ -112,15 +117,36 @@ export class MarketingEngineService {
     }
   }
 
-  /** GRANT_POINTS：事务内幂等入账（P2002 抛错由上层 catch 记日志，run 留 PENDING 不误标 EXECUTED） */
+  /**
+   * CONTACT 主体兜底：payload 只带 userId 无 contactId 时按 Contact.userId 反查。
+   * 状态口径照 ContactStatus 现有用法（ARCHIVED 不参与，对齐 customer-profile/agent-trigger）；
+   * 多行取 lastActiveAt 最新；查不到返回 null（调用方保持跳过不报错）。
+   */
+  private async resolveContactByUserId(userId: string | null): Promise<string | null> {
+    if (!userId) return null;
+    const contact = await this.prisma.contact.findFirst({
+      where: { userId, status: { not: 'ARCHIVED' } },
+      orderBy: { lastActiveAt: 'desc' },
+      select: { id: true },
+    });
+    if (!contact) {
+      this.logger.debug(`CONTACT 兜底反查未命中 userId=${userId}（无归并 Contact），跳过`);
+    }
+    return contact?.id ?? null;
+  }
+
+  /**
+   * GRANT_POINTS：事务内幂等入账（P2002 抛错由上层 catch 记日志，run 留 PENDING 不误标 EXECUTED）；
+   * earn 成功后同事务建积分到账通知单（PointsNotice），用户端弹窗承接。
+   */
   private async executeGrantPoints(
     strategy: MarketingStrategy,
     runId: string,
     subjectId: string,
     outcome: DecisionOutcome,
   ): Promise<void> {
-    const ledger = await this.prisma.$transaction((tx) =>
-      this.pointsService.earn(tx, {
+    const ledger = await this.prisma.$transaction(async (tx) => {
+      const ledger = await this.pointsService.earn(tx, {
         userId: subjectId,
         delta: strategy.grantPointsAmount ?? 0,
         reason: `营销策略：${strategy.name}`,
@@ -131,8 +157,19 @@ export class MarketingEngineService {
           runId,
           eventType: strategy.triggerEventType,
         },
-      }),
-    );
+      });
+      // 积分到账通知单：ledgerId unique 幂等——upsert 同 run 重放不重建、
+      // 不覆盖已 DISPLAYED 回执；delta<=0 的误配置不入通知（避免「+0 分」弹窗）。
+      // 扫码/核销等用户主动操作的入账不建单（PointsNotice 只由本钩子写入）。
+      if (ledger.delta > 0) {
+        await tx.pointsNotice.upsert({
+          where: { ledgerId: ledger.id },
+          create: { ledgerId: ledger.id, ownerUserId: subjectId },
+          update: {},
+        });
+      }
+      return ledger;
+    });
     await this.prisma.marketingRun.update({
       where: { id: runId },
       data: { status: 'EXECUTED', grantRef: ledger.id, decision: outcome.output },

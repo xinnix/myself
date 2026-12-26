@@ -60,7 +60,7 @@ describe('LiveCodeService.createWithWecom', () => {
     expect(created).toEqual({ id: 'lc1' });
     expect(wecomApi.addContactWay).toHaveBeenCalledWith(
       'TK',
-      expect.objectContaining({ type: 2, scene: 2, user: ['a', 'b'] }),
+      expect.objectContaining({ type: 2, scene: 2, user: ['a', 'b'], skipVerify: true }),
     );
     expect(wecomApi.getContactWay).toHaveBeenCalledWith('TK', 'cfg_new');
     expect(prisma.liveCode.create).toHaveBeenCalledWith(
@@ -218,7 +218,7 @@ describe('LiveCodeService.setStatus', () => {
 
     expect(wecomApi.addContactWay).toHaveBeenCalledWith(
       'TK',
-      expect.objectContaining({ state: 'lc_abc123', user: ['a'] }),
+      expect.objectContaining({ state: 'lc_abc123', user: ['a'], skipVerify: true }),
     );
     expect(prisma.liveCode.update).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -244,5 +244,129 @@ describe('LiveCodeService.attachAddCounts', () => {
 
     expect(out[0].addedCount).toBe(7);
     expect(out[1].addedCount).toBe(0);
+  });
+});
+
+// ─── 欢迎语卡型：welcomeCard 落库校验 + 全局默认欢迎语读写 ───
+
+describe('LiveCodeService 欢迎语卡型', () => {
+  /** 带商品/SystemSetting mock 的服务（在基础 helper 上补 welcomeCard 所需依赖） */
+  function createWelcomeService(config: Record<string, string> = {}) {
+    const ctx = createService(config);
+    ctx.prisma.product = { findUnique: vi.fn(async () => ({ id: 'p1' })) };
+    ctx.prisma.systemSetting = {
+      upsert: vi.fn(async () => ({})),
+      deleteMany: vi.fn(async () => ({ count: 1 })),
+    };
+    (ctx.configService as any).reload = vi.fn(async () => {});
+    return ctx;
+  }
+
+  it('createWithWecom：PRODUCT 商品存在 → welcomeCard 落库', async () => {
+    const { service, prisma } = createWelcomeService({});
+    prisma.liveCode.create.mockResolvedValue({ id: 'lc1' });
+
+    await service.createWithWecom(
+      {
+        name: '618 包裹卡',
+        memberUserids: ['a'],
+        welcomeCard: { kind: 'PRODUCT', productId: 'p1' },
+      },
+      'admin1',
+    );
+
+    expect(prisma.product.findUnique).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { id: 'p1' } }),
+    );
+    expect(prisma.liveCode.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          welcomeCard: { kind: 'PRODUCT', productId: 'p1' },
+        }),
+      }),
+    );
+  });
+
+  it('createWithWecom：PRODUCT 商品不存在 → 抛 LIVECODE_WELCOME_PRODUCT_NOT_FOUND', async () => {
+    const { service, prisma } = createWelcomeService({});
+    prisma.product.findUnique.mockResolvedValue(null);
+    prisma.liveCode.create.mockResolvedValue({ id: 'lc1' });
+
+    await expect(
+      service.createWithWecom(
+        {
+          name: '618 包裹卡',
+          memberUserids: ['a'],
+          welcomeCard: { kind: 'PRODUCT', productId: 'gone' },
+        },
+        'admin1',
+      ),
+    ).rejects.toThrow('欢迎商品卡绑定的商品不存在');
+    expect(prisma.liveCode.create).not.toHaveBeenCalled();
+  });
+
+  it('updateWithWecom：welcomeCard=null → data 展开落 null（清除卡型回沿用现状）', async () => {
+    const { service, prisma } = createWelcomeService({});
+    prisma.liveCode.findUnique.mockResolvedValue({
+      id: 'lc1',
+      contactWayConfigId: 'cfg1',
+      memberUserids: ['a'],
+      status: 'ACTIVE',
+    });
+    prisma.liveCode.update.mockResolvedValue({ id: 'lc1' });
+
+    await service.updateWithWecom('lc1', { welcomeCard: null }, 'admin1');
+
+    expect(prisma.liveCode.update).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({ welcomeCard: null }),
+      }),
+    );
+  });
+
+  it('getWelcomeDefault：未配置 → null；配置 → parse 出卡型', async () => {
+    const { service, configService } = createWelcomeService({});
+    expect(await service.getWelcomeDefault()).toEqual({ card: null });
+
+    (configService as any).get.mockImplementation((key: string) =>
+      key === 'WELCOME_DEFAULT_CARD' ? '{"kind":"COUPON","title":"见面礼"}' : undefined,
+    );
+    expect(await service.getWelcomeDefault()).toEqual({
+      card: { kind: 'COUPON', title: '见面礼' },
+    });
+  });
+
+  it('saveWelcomeDefault：写 SystemSetting 并 reload 热生效；null 清除', async () => {
+    const { service, prisma, configService } = createWelcomeService({});
+
+    await service.saveWelcomeDefault({ card: { kind: 'NONE' } });
+    expect(prisma.systemSetting.upsert).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { key: 'WELCOME_DEFAULT_CARD' },
+        create: expect.objectContaining({
+          key: 'WELCOME_DEFAULT_CARD',
+          value: '{"kind":"NONE"}',
+          group: 'channel',
+          isSecret: false,
+        }),
+      }),
+    );
+    expect((configService as any).reload).toHaveBeenCalled();
+
+    await service.saveWelcomeDefault({ card: null });
+    expect(prisma.systemSetting.deleteMany).toHaveBeenCalledWith({
+      where: { key: 'WELCOME_DEFAULT_CARD' },
+    });
+    expect((configService as any).reload).toHaveBeenCalledTimes(2);
+  });
+
+  it('saveWelcomeDefault：PRODUCT 商品不存在 → 抛错不写库', async () => {
+    const { service, prisma } = createWelcomeService({});
+    prisma.product.findUnique.mockResolvedValue(null);
+
+    await expect(
+      service.saveWelcomeDefault({ card: { kind: 'PRODUCT', productId: 'gone' } }),
+    ).rejects.toThrow('欢迎商品卡绑定的商品不存在');
+    expect(prisma.systemSetting.upsert).not.toHaveBeenCalled();
   });
 });
